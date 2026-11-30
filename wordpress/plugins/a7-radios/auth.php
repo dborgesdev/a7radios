@@ -11,8 +11,10 @@ function form_value(string $key): string {
     return isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
 }
 
-function fail_ajax(string $message, int $status): never {
-    wp_send_json(['message' => $message], $status);
+function fail_ajax(string $message, int $status, ?string $code = null): never {
+    $response = ['message' => $message];
+    if ($code !== null) $response['code'] = $code;
+    wp_send_json($response, $status);
 }
 
 function registration_enabled(): bool {
@@ -30,10 +32,13 @@ function ajax_session(): void {
     $csrf = $_COOKIE['a7r_csrf'] ?? '';
     if (!is_string($csrf) || !preg_match('/^[a-f0-9]{64}$/D', $csrf)) {
         $csrf = bin2hex(random_bytes(32));
-        setcookie('a7r_csrf', $csrf, [
-            'path' => wp_parse_url(admin_url('admin-ajax.php'), PHP_URL_PATH), 'httponly' => true,
-            'secure' => is_ssl(), 'samesite' => 'Strict',
-        ]);
+        // Match the portal's request path, independent of admin_url filters.
+        if (!setcookie('a7r_csrf', $csrf, [
+            'path' => '/app/wp-admin/admin-ajax.php', 'httponly' => true,
+            'secure' => is_ssl() || str_starts_with(origin(), 'https://'), 'samesite' => 'Strict',
+        ])) {
+            fail_ajax('Não foi possível iniciar a sessão do formulário.', 503);
+        }
     }
     $response = ['authenticated' => $user->exists(), 'csrf' => $csrf, 'registration' => registration_enabled()];
     if ($user->exists()) {
@@ -45,10 +50,12 @@ function ajax_session(): void {
 
 function auth_gate(string $action, int $limit, bool $logged_in = false): void {
     no_store();
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !same_origin()) {
+        fail_ajax('Origem ou método não autorizado.', 403);
+    }
     $token = $_COOKIE['a7r_csrf'] ?? '';
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !same_origin() ||
-        !is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token) || !hash_equals($token, form_value('csrf'))) {
-        fail_ajax('Sessão do formulário inválida. Atualize a página.', 403);
+    if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/D', $token) || !hash_equals($token, form_value('csrf'))) {
+        fail_ajax('Sessão do formulário inválida. Atualize a página.', 403, 'a7r_invalid_csrf');
     }
     if (is_user_logged_in() !== $logged_in) fail_ajax('Sessão inválida para esta ação.', 403);
     if (!permit('auth:' . $action, ip(), $limit, 900)) fail_ajax('Muitas tentativas. Aguarde alguns minutos.', 429);

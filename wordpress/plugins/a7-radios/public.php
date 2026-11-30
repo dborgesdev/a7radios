@@ -21,6 +21,7 @@ function render_route(): void {
     if (preg_match('#^/sitemap(?:-([1-9][0-9]{0,5}))?\.xml$#D', $path, $matches)) sitemap((int) ($matches[1] ?? 0));
 
     if (preg_match('#^/radio/([a-z0-9-]{1,180})/?$#D', $path, $matches)) {
+        redirect_portal_origin($path);
         $radio = public_by_slug($matches[1]);
         if (!$radio) {
             html_page('Rádio indisponível', 'Esta rádio não está disponível.', null, false, 404);
@@ -48,6 +49,7 @@ function render_route(): void {
     $route = $path === '/' ? '/' : rtrim($path, '/');
     $is_owner = preg_match('#^/painel(?:/dados|/radios(?:/nova|/[0-9]+/editar)?)?$#D', $route);
     if (!isset($routes[$route]) && !$is_owner) return;
+    redirect_portal_origin($path);
     $is_catalog = in_array($route, ['/', '/radios'], true);
     $index = $is_catalog && empty($_SERVER['QUERY_STRING']) && index_enabled() && has_published();
     $canonical = $is_owner ? null : origin() . ($route === '/' ? '/' : $route . '/');
@@ -63,6 +65,15 @@ function render_route(): void {
     ];
     html_page($routes[$route] ?? 'Painel | A7 Rádios',
         $descriptions[$route] ?? 'Gerencie suas Rádios e acompanhe os envios para análise.', $canonical, $index, 200, null, $route);
+}
+
+function redirect_portal_origin(string $path): void {
+    $request_origin = (is_ssl() ? 'https://' : 'http://') . strtolower($_SERVER['HTTP_HOST'] ?? '');
+    if ($request_origin === origin()) return;
+    $query = $_SERVER['QUERY_STRING'] ?? '';
+    no_store();
+    wp_redirect(origin() . $path . ($query === '' ? '' : '?' . $query), 302, 'A7 Rádios');
+    exit;
 }
 
 function has_published(): bool {

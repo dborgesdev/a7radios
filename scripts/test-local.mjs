@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
+import { get } from 'node:http'
 
 const origin = process.env.A7_TEST_ORIGIN ?? 'http://127.0.0.1:8173'
 assert.match(origin, /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/, 'Use a WordPress local descartável.')
@@ -28,7 +29,7 @@ function client() {
     }
     return result
   }
-  return { request }
+  return { request, cookies }
 }
 
 function form(fields) {
@@ -84,6 +85,49 @@ async function owner(label) {
 
 const anon = client()
 const admin = client()
+const alternateHost = await new Promise((resolve, reject) => {
+  get(origin + '/recuperar-senha/?key=demo&login=demo', { headers: { Host: 'www.example.test' } }, response => {
+    response.resume()
+    resolve(response)
+  }).on('error', reject)
+})
+assert.equal(alternateHost.statusCode, 302)
+assert.equal(alternateHost.headers.location, origin + '/recuperar-senha/?key=demo&login=demo')
+assert.match(alternateHost.headers['cache-control'], /no-store/)
+const csrfBrowser = client()
+const [firstBootstrap, secondBootstrap] = await Promise.all([
+  csrfBrowser.request(ajax + 'session'), csrfBrowser.request(ajax + 'session'),
+])
+for (const response of [firstBootstrap, secondBootstrap]) {
+  assert.match(response.headers.get('cache-control'), /private.*no-store/)
+  const cookie = response.headers.getSetCookie().find(value => value.startsWith('a7r_csrf='))
+  assert.match(cookie, /; path=\/app\/wp-admin\/admin-ajax\.php; HttpOnly; SameSite=Strict/i)
+  assert.doesNotMatch(cookie, /; domain=/i)
+}
+const [firstSession, secondSession] = await Promise.all([json(firstBootstrap, 200), json(secondBootstrap, 200)])
+assert.notEqual(firstSession.csrf, secondSession.csrf)
+const staleCsrf = [firstSession.csrf, secondSession.csrf].find(token => token !== csrfBrowser.cookies.get('a7r_csrf'))
+for (const name of ['login', 'register', 'recover', 'reset', 'resend', 'logout']) {
+  const response = await csrfBrowser.request(ajax + name, { method: 'POST', body: form({ csrf: staleCsrf }) })
+  assert.match(response.headers.get('cache-control'), /private.*no-store/)
+  assert.equal((await json(response, 403)).code, 'a7r_invalid_csrf')
+}
+const sessionAfterRace = await csrfBrowser.request(ajax + 'session')
+assert.equal(sessionAfterRace.headers.getSetCookie().length, 0)
+const { csrf } = await json(sessionAfterRace, 200)
+assert.equal(csrf, csrfBrowser.cookies.get('a7r_csrf'))
+const wrongOrigin = await csrfBrowser.request(ajax + 'login', {
+  method: 'POST', headers: { Origin: 'https://example.test' }, body: form({ csrf: staleCsrf }),
+})
+assert.equal((await json(wrongOrigin, 403)).code, undefined)
+assert.equal((await json(await csrfBrowser.request(ajax + 'logout', {
+  method: 'POST', body: form({ csrf }),
+}), 403)).code, undefined)
+csrfBrowser.cookies.set('a7r_csrf', 'malformed-cookie')
+const legacy = await json(await csrfBrowser.request(ajax + 'session'), 200)
+assert.match(legacy.csrf, /^[a-f0-9]{64}$/)
+assert.equal(legacy.csrf, csrfBrowser.cookies.get('a7r_csrf'))
+console.log('OK corrida de inicialização, token antigo, cookie inválido, origem e logout sem sessão')
 const ownerA = await owner('A')
 const ownerB = await owner('B')
 await action(admin, 'login', { email, password })
