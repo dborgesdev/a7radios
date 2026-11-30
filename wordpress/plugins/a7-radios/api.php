@@ -8,6 +8,7 @@ function register_api(): void {
     $routes = [
         ['/radios', 'GET', 'catalog', '__return_true'],
         ['/radios/(?P<slug>[a-z0-9-]{1,180})', 'GET', 'radio_detail', '__return_true'],
+        ['/radios/(?P<id>\d+)/metadata', 'GET', 'radio_metadata', '__return_true'],
         ['/radios/(?P<id>\d+)/visit', 'POST', 'visit', __NAMESPACE__ . '\origin_permission'],
         ['/radios/(?P<id>\d+)/removal', 'POST', 'request_removal', __NAMESPACE__ . '\origin_permission'],
         ['/me/category-suggestions', 'POST', 'suggest_category', __NAMESPACE__ . '\write_permission'],
@@ -40,7 +41,7 @@ function register_api(): void {
 add_filter('rest_post_dispatch', static function ($response, $server, $request) {
     $route = $request->get_route();
     if (!str_starts_with($route, '/' . REST . '/')) return $response;
-    if (str_starts_with($route, '/' . REST . '/me/') || str_ends_with($route, '/removal') || str_ends_with($route, '/visit')) {
+    if (str_starts_with($route, '/' . REST . '/me/') || str_ends_with($route, '/removal') || str_ends_with($route, '/visit') || str_ends_with($route, '/metadata')) {
         $response->header('Cache-Control', 'private, no-store, max-age=0');
     } else {
         $response->header('Cache-Control', 'no-cache');

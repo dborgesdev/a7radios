@@ -181,6 +181,8 @@ assert.equal(radio.status, 'pending')
 assert.equal((await json(await ownerA.request(rest + '/me/radios', { method: 'POST', headers, body: upload }), 200)).id, radio.id)
 const page = '/radio/' + radio.slug + '/'
 const privatePath = rest + '/me/radios/' + radio.id
+const metadataPath = rest + '/radios/' + radio.id + '/metadata'
+await verify(await anon.request(metadataPath), 404)
 const filtered = rest + '/radios?search=' + encodeURIComponent(original)
 const mediaRoute = '/app/wp-content/a7-radios-media/'
 const originalImage = (await reviewImages())[0]
@@ -230,7 +232,7 @@ async function decide(decision, expected, supplied, reason = 'Decisão DEMO loca
 
 const initialQueue = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=queue&s=' + radio.id), 200)
 const initialBulkNonce = initialQueue.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
-const initialSelection = initialQueue.match(/name="selected\[\]" value="([^"]+)"/)?.[1]
+const initialSelection = [...initialQueue.matchAll(/name="selected\[\]" value="([^"]+)"/g)].find(([, value]) => value.startsWith(String(radio.id) + ':'))?.[1]
 assert.ok(initialBulkNonce && initialSelection?.startsWith(String(radio.id) + ':'))
 const initialBulk = form({ action: 'a7r_bulk', _wpnonce: initialBulkNonce, decision: 'approve', filter: 'queue' })
 initialBulk.append('selected[]', initialSelection)
@@ -262,6 +264,10 @@ assert.doesNotMatch(await verify(await anon.request('/robots.txt'), 200), /^Site
 const publicRadio = await json(await anon.request(rest + '/radios/' + radio.slug), 200)
 assert.equal(new URL(publicRadio.image.url).pathname, originalImage.api)
 assert.equal(publicRadio.city, fields.city)
+const unsupportedMetadata = await anon.request(metadataPath + '?url=https://s04.svrdedicado.org:8090/stream')
+await verify(unsupportedMetadata, 204)
+assert.match(unsupportedMetadata.headers.get('cache-control'), /no-store/)
+assert.equal(unsupportedMetadata.headers.get('X-A7-Metadata-Source'), null)
 assert.equal(publicRadio.appLinkMode, 'single')
 assert.equal(publicRadio.appDownloadUrl, fields.appDownloadUrl)
 const stylesheet = html.match(/<head>[\s\S]*?<link rel="stylesheet" href="([^"]+)"/)?.[1]

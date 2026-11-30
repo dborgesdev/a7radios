@@ -8,23 +8,23 @@ import { demo, recordVisit, useApi } from '../api'
 import { Cover, RadioCards } from '../components/RadioCards'
 import { locationLabel, radioPath, type Radio, type Page } from '../domain'
 import { FavoriteButton } from '../favorites'
-import { IntegratedPlayer, useDirectAutoplay } from '../player'
+import { IntegratedPlayer, useRadioRoutePlayback } from '../player'
 
 export function RadioDetail({ initial }: { initial?: Radio }) {
   const { slug } = useParams()
   const result = useApi<Radio>(slug ? '/radios/' + encodeURIComponent(slug) : null)
   const radio = result.data ?? (result.loading && initial?.slug === slug ? initial : undefined)
+  useRadioRoutePlayback(result.data)
   const title = radio?.name ?? (result.loading ? undefined : 'Rádio indisponível')
   useEffect(() => {
     if (title) document.title = title + ' | A7 Rádios'
   }, [title])
   return result.loading && !radio ? <div className="shell page" role="status">Carregando rádio…</div> :
-    radio ? <RadioProfile key={radio.id} radio={radio} direct={!demo} /> :
+    radio ? <RadioProfile key={radio.id} radio={radio} /> :
       <PageHero variant="error" eyebrow="A7 Rádios On-Line" title="Rádio indisponível" description={result.error ?? 'Esta rádio não está disponível.'} action={<Link className="button primary" to="/radios/">Ver catálogo</Link>} />
 }
 
-function RadioProfile({ radio, direct }: { radio: Radio; direct: boolean }) {
-  useDirectAutoplay(radio, direct)
+function RadioProfile({ radio }: { radio: Radio }) {
   const [visits, setVisits] = useState<number>()
   const [sharing, setSharing] = useState('')
   const related = useApi<Page>('/radios?' + new URLSearchParams({ category: radio.category.slug, per_page: '5' }))
