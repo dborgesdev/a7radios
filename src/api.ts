@@ -5,7 +5,7 @@ const rest = '/app/wp-json/a7-radios/v1'
 const ajax = '/app/wp-admin/admin-ajax.php?action='
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly field?: string) { super(message) }
+  constructor(message: string, readonly status: number, readonly field?: string, readonly code?: string) { super(message) }
 }
 
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -15,7 +15,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError('A conexão com o WordPress está indisponível.', response.status)
   }
   const body = await response.json()
-  if (!response.ok) throw new ApiError(body.message ?? 'Não foi possível concluir.', response.status, body.data?.field)
+  if (!response.ok) throw new ApiError(body.message ?? 'Não foi possível concluir.', response.status, body.data?.field, body.code)
   return body as T
 }
 
@@ -36,11 +36,19 @@ export async function recordVisit(id: number) {
 export function session() {
   return demo
     ? Promise.resolve({ authenticated: false, csrf: '', registration: false })
-    : json<import('./domain').Session>(ajax + 'a7r_session', { cache: 'no-store' })
+    : loadSession()
+}
+
+async function loadSession() {
+  const request = () => json<import('./domain').Session>(ajax + 'a7r_session', { cache: 'no-store', redirect: 'error' })
+  // Coordinate cookie creation across tabs where the browser supports Web Locks.
+  return navigator.locks ? navigator.locks.request('a7r-session', request) : request()
 }
 
 export function auth(action: string, data: FormData) {
-  return json<{ message: string; emailChange?: boolean }>(ajax + 'a7r_' + action, { method: 'POST', body: data })
+  return json<{ message: string; emailChange?: boolean }>(ajax + 'a7r_' + action, {
+    method: 'POST', body: data, cache: 'no-store', redirect: 'error',
+  })
 }
 
 type Resource<T> = { data?: T; error?: string; loading: boolean }

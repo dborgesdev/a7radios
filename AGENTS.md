@@ -10,3 +10,13 @@
 8. Preservar logo fornecido em `assets/`, preparar variantes sem redesenhar. Direção **light cinematográfica**, motion intencional implementado já na V1, `prefers-reduced-motion`, responsividade/acessibilidade desde início. Dados DEMO somente em ambiente local/staging.
 9. Footer em todas as páginas públicas: **Desenvolvido por Douglas Borges - Smart Local** com link `https://smartlocal.com.br`, nova aba, `rel="noopener noreferrer"`.
 10. Execute typecheck, lint, build, testes reais de auth/moderação/SEO sem JS/HTTP 404/HostGator, QA visual desktop/mobile. Documente lacunas, riscos e instruções de publicação. Nunca alegue teste ou deploy não realizado.
+
+## Versionamento e publicação da Fábrica de Sites
+
+- Antes de qualquer manutenção, confira a branch ativa, os worktrees, as alterações pendentes e a referência remota atual. Compare a revisão e os artefatos do Git com a versão e os arquivos efetivamente publicados. Registre divergências e evidências indisponíveis.
+- Preserve os trabalhos paralelos e seus arquivos locais. Use o worktree autorizado para a manutenção e mantenha mudanças de escopos diferentes separáveis.
+- Identifique builds de desenvolvimento, preview, QA e validação como artefatos de trabalho. Distribuições definitivas saem apenas de `pnpm release`.
+- Consolide no GitHub o código aprovado que será publicado, inclusive hotfixes. Gere os pacotes definitivos exclusivamente da `main` aprovada, igual à `main` consultada no GitHub e com a árvore limpa, inclusive arquivos não rastreados relevantes.
+- Identifique a distribuição por uma versão inédita e pelo SHA completo do commit de origem. Registre a versão com uma tag no mesmo commit antes da publicação. Preserve os pacotes e seus checksums. Alterações funcionais exigem outra versão.
+- Registre separadamente os marcos **implementado**, **validado**, **versionado no GitHub**, **publicado no destino** e **homologado no destino**, com suas evidências e pendências.
+- Solicite uma autorização única com o escopo do fechamento completo. Após a aprovação, execute as ações autorizadas, da consolidação no GitHub à publicação e homologação, sem reconfirmações redundantes. Mudanças de escopo ou bloqueios concretos exigem uma nova decisão.

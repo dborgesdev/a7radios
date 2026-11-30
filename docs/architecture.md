@@ -51,7 +51,7 @@ URL de stream será utilizada pelo navegador como fonte de áudio, não para `wp
 
 ## Player e metadados
 
-Instância central de `Audio`, sem autoplay. Consultas de metadados somente **após evento `playing`** da rádio; usar dados já disponíveis no fluxo quando o navegador os expuser, sem assumir acesso a metadata ICY em `<audio>`; se endpoint associável ao streaming não puder ser descoberto de forma segura e compatível, desistir sem polling. 30s somente se fonte válida, abort + backoff + singleflight, parar em pause/stop/troca/desmontagem. Fallback contínuo logo e nome se metadados ausentes. Não executar polling em todos cards nem por abas independentes. Não consultar API externa de capa por padrão.
+Instância central de `Audio`. A partir da 2.3.2, a entrada em uma rota individual com rádio publicada confirmada pela API pode chamar `play()` uma vez para a emissora. As políticas nativas de autoplay determinam se a reprodução começa. A pausa manual e a continuidade da mesma transmissão são preservadas. Consulte [o guia da atualização](atualizacao-player-2.3.2.md). Consultas de metadados somente **após evento `playing`** da rádio; usar dados já disponíveis no fluxo quando o navegador os expuser, sem assumir acesso a metadata ICY em `<audio>`; se endpoint associável ao streaming não puder ser descoberto de forma segura e compatível, desistir sem polling. 30s somente se fonte válida, abort + backoff + singleflight, parar em pause/stop/troca/desmontagem. Fallback contínuo logo e nome se metadados ausentes. Não executar polling em todos cards nem por abas independentes. Não consultar API externa de capa por padrão.
 
 ## SEO em ambiente dinâmico
 
