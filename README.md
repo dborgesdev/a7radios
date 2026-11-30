@@ -52,3 +52,7 @@ node scripts/test-local.mjs
 O teste HTTP cria dois proprietários DEMO no banco descartável e exercita login, recuperação, nonce, isolamento, envio, revisão, aprovação, rejeição, arquivamento e SEO sem JavaScript. Por padrão, arquiva a rádio de teste ao final. Para conservar uma rádio DEMO aprovada no banco local, execute com `$env:A7_KEEP_DEMO = '1'`. Se mudar a porta, ajuste `A7R_ORIGIN` e `$env:A7_TEST_ORIGIN` para o mesmo endereço.
 
 Consulte [arquitetura](docs/architecture.md) e [HostGator, publicação e rollback](docs/deployment.md).
+
+## Release definitivo
+
+Use pnpm release após a aprovação do fechamento e da main no GitHub. Os builds de preview e QA permanecem separados. Veja [requisitos e rastreabilidade](docs/atualizacao-player-2.3.2.md#empacotamento-definitivo).

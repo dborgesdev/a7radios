@@ -37,6 +37,8 @@
 
 ## Publicação e rollback
 
+Para releases definitivos, use `pnpm release` na `main` aprovada, limpa e sincronizada com o GitHub. Use somente os ZIPs e o `release.json` gerados juntos em `release/definitivos/<versão>/`. Registre validação, versionamento, publicação e homologação separadamente. Consulte o [procedimento 2.3.2](atualizacao-player-2.3.2.md#empacotamento-definitivo).
+
 Publicar primeiro plugin homologado e assets hash; comparar/mesclar `.htaccess` raiz, preservar `/app/`; atualizar assets/index e páginas de SEO como conjunto; não acionar indexação enquanto QA, termos e privacidade estiverem pendentes. Após autorização de indexação, conferir sitemap, metatags, robots e painel Search Console (não presumir acesso). Em erro, restaurar **plugin + frontend + htaccess compatíveis** e, quando houver mudança de esquema não reversível, seguir plano de migração/backup; não sobrescrever banco com snapshot antigo sem reconciliar cadastros posteriores.
 
 ## Configuração entregue
@@ -59,6 +61,10 @@ Ative o plugin em homologação, cadastre categorias no menu A7 Rádios e publiq
 Copie `dist/` com a pasta oculta `.vite/` e os assets com hash. Compare o `public/.htaccess` com as regras da raiz e mescle o bloco preservando as regras preexistentes e todo `/app/.htaccess`. O rewrite da raiz e das rotas conhecidas entrega o shell ou HTML pela mesma aplicação PHP, inclusive os cabeçalhos de páginas privadas. Rode `node scripts/test-local.mjs` em um ambiente descartável e reproduza o checklist de QA em homologação com a configuração de Apache/SSL/cache da HostGator. Verifique a identificação do IP em `REMOTE_ADDR` se houver CDN ou proxy confiável, configure a restauração de IP no servidor e evite confiar em cabeçalhos de cliente no plugin. Exclua sessões e áreas privadas do cache da CDN.
 
 Em rollback, mantenha o diretório de imagens e o banco de versões. Mantenha os bloqueios Apache da pasta de imagens ao restaurar outras regras e arquivos da raiz.
+
+## Atualização do player 2.3.2
+
+Use [o guia da atualização do player](atualizacao-player-2.3.2.md) para homologar os dois pacotes juntos e verificar a saída HTTPS do PHP nas portas SHOUTcast.
 
 ## Atualização para V2
 
