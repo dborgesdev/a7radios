@@ -64,6 +64,7 @@ function moderation_page(): void {
         $total_pages = (int) ceil(((int) $wpdb->get_var("SELECT COUNT(*) FROM $table WHERE $where")) / 30);
         $sort = in_array($filter, ['queue', 'revisions'], true) ? 'submitted_at ASC, id ASC' : 'submitted_at DESC, id DESC';
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM $table WHERE $where ORDER BY $sort LIMIT 30 OFFSET %d", ($page - 1) * 30), ARRAY_A);
+        $commercial = current_user_can('manage_options') ? commercial_catalog_status(array_column($rows, 'id')) : [];
         ?>
         <form class="a7r-filters" action="<?= esc_url(admin_url('admin.php')) ?>" method="get">
             <input type="hidden" name="page" value="a7r">
@@ -105,6 +106,14 @@ function moderation_page(): void {
                     <td><span class="a7r-badge a7r-<?= esc_attr($revision['status']) ?>"><?= esc_html(status_name($revision['status'])) ?></span></td>
                     <td><?= esc_html($row['submitted_at']) ?></td>
                     <td class="a7r-row-actions"><a class="button <?= $row['pending'] ? 'button-primary' : '' ?>" href="<?= esc_url($url) ?>"><?= $row['pending'] ? 'Analisar' : 'Ver detalhes' ?></a>
+                    <?php if (current_user_can('manage_options')): ?>
+                        <?php $feature = $commercial[$row['id']] ?? null; ?>
+                        <?php if ($row['status'] === 'approved' || $feature): ?>
+                            <a class="button" href="<?= esc_url(commercial_admin_link('a7r-features', $feature ? ['id' => $feature['id']] : ['new' => 1, 'radio' => $row['id']])) ?>">
+                                <?= esc_html($feature ? commercial_status($feature, time()) . ($feature['plan_id'] ? ' · Destaque' : ' · Cortesia') : 'Conceder destaque') ?>
+                            </a>
+                        <?php endif; ?>
+                    <?php endif; ?>
                     <?php if ($row['status'] !== 'archived'): ?><a class="button" href="<?= esc_url(add_query_arg('view', 'edit', $url)) ?>">Editar</a><?php endif; ?>
                     <?php if (can_delete_radio()): ?><a class="button a7r-danger-button" href="<?= esc_url(add_query_arg('view', 'delete', $url)) ?>">Excluir rádio</a><?php endif; ?>
                     <?php if ($row['status'] === 'approved'): ?><a class="button" href="<?= esc_url(radio_url($row['slug'])) ?>" target="_blank" rel="noopener noreferrer">Ver Rádio</a><?php endif; ?></td>

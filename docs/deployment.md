@@ -83,3 +83,8 @@ O preview integrado desta auditoria está no loopback `http://127.0.0.1:8174/` e
 ## Publicação 2.1.0
 
 Use o release unificado e o [guia de instalação em produção](instalacao-hostgator.md). O pacote contém as definições finais com cadastro e indexação habilitados. Os exemplos com flags desligadas acima correspondem à preparação histórica e à homologação. Em produção, o roteamento PHP aplica os metadados das páginas públicas e mantém as rotas privadas fora do índice.
+
+
+## Atualização comercial 2.4.0
+
+Use o [guia comercial 2.4.0](atualizacao-comercial-2.4.0.md) para atualizar o plugin e o frontend juntos, acrescentar as rotas Apache e verificar a migração, a tarefa WP-Cron e o transporte de e-mail em homologação.

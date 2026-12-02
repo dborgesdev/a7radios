@@ -12,6 +12,8 @@ function register_api(): void {
         ['/radios/(?P<id>\d+)/removal', 'POST', 'request_removal', __NAMESPACE__ . '\origin_permission'],
         ['/me/category-suggestions', 'POST', 'suggest_category', __NAMESPACE__ . '\write_permission'],
         ['/categories', 'GET', 'public_categories', '__return_true'],
+        ['/commercial', 'GET', 'commercial_public', '__return_true'],
+        ['/me/features', 'GET', 'owner_features', __NAMESPACE__ . '\owner_permission'],
         ['/discovery', 'GET', 'discovery', '__return_true'],
         ['/me/radios/(?P<id>\d+)/removal', 'POST', 'request_removal', __NAMESPACE__ . '\write_permission'],
         ['/me/profile', 'GET', 'owner_profile', __NAMESPACE__ . '\owner_permission'],
@@ -119,8 +121,8 @@ function discovery(): array {
     global $wpdb;
     $table = table();
     $latest = $wpdb->get_results("SELECT * FROM $table WHERE status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 10", ARRAY_A);
-    $suggested = $wpdb->get_results("SELECT * FROM $table WHERE status = 'approved' ORDER BY RAND() LIMIT 30", ARRAY_A);
-    return ['latest' => array_map(__NAMESPACE__ . '\public_radio', $latest), 'suggested' => array_map(__NAMESPACE__ . '\public_radio', $suggested)];
+    $suggested = featured_radios();
+    return ['latest' => array_map(__NAMESPACE__ . '\public_radio', $latest), 'suggested' => $suggested];
 }
 
 function visit(\WP_REST_Request $request): \WP_REST_Response|\WP_Error {
@@ -157,7 +159,7 @@ function owner_radios(\WP_REST_Request $request): array|\WP_Error {
         $row = owner_row((int) $id);
         if (is_wp_error($row)) return $row;
         $removal = request_record('removal', removal_key((int) $id, get_current_user_id()));
-        return own_radio($row) + ['removalStatus' => $removal['status'] ?? null];
+        return own_radio($row) + ['publishedName' => $row['published_name'] ?: null, 'removalStatus' => $removal['status'] ?? null];
     }
     return array_map(__NAMESPACE__ . '\own_radio', rows_for_owner(get_current_user_id()));
 }

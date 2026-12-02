@@ -17,7 +17,7 @@ export function OwnerLayout() {
   if (!value.authenticated) return <Navigate to="/login/" replace />
   return <>
     <nav className="shell actions owner-nav" aria-label="Painel">
-      <div className="actions"><NavLink to="/painel/" end>Minhas rádios</NavLink><NavLink to="/painel/dados/">Dados cadastrais</NavLink></div>
+      <div className="actions"><NavLink to="/painel/" end>Minhas rádios</NavLink><NavLink to="/painel/destaques/">Destaques</NavLink><NavLink to="/painel/dados/">Dados cadastrais</NavLink></div>
       <button type="button" className="button secondary" disabled={busy} onClick={async () => {
         setBusy(true); setFailure('')
         try { await send('logout') } catch (error) { setFailure((error as Error).message) } finally { setBusy(false) }

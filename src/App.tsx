@@ -11,6 +11,8 @@ import { ConfirmEmail } from './pages/ConfirmEmail'
 import { AccountProfile } from './pages/AccountProfile'
 import { Dashboard, OwnerLayout } from './pages/Owner'
 import { RadioForm } from './pages/RadioForm'
+import { CommercialPlans } from './pages/CommercialPlans'
+import { OwnerFeatures } from './pages/OwnerFeatures'
 import { Legal } from './pages/Legal'
 import type { Radio } from './domain'
 
@@ -18,6 +20,7 @@ const routeTitles: Record<string, string> = {
   '/radios': 'Rádios', '/favoritos': 'Favoritos', '/login': 'Entrar', '/cadastro': 'Criar conta',
   '/recuperar-senha': 'Recuperar senha', '/painel': 'Minha conta', '/painel/radios/nova': 'Cadastrar Rádio',
   '/confirmar-email': 'Confirmar e-mail', '/painel/dados': 'Dados cadastrais',
+  '/destaque-sua-radio': 'Destaque sua rádio', '/painel/destaques': 'Destaques',
   '/termos': 'Termo de Responsabilidade', '/privacidade': 'Política de Privacidade',
 }
 
@@ -35,6 +38,7 @@ export function App({ initial }: { initial?: Radio }) {
   }, [pathname])
   return <Routes><Route element={<Layout />}>
     <Route index element={<Home />} />
+    <Route path="/destaque-sua-radio/" element={<CommercialPlans />} />
     <Route path="/radios/" element={<Catalog />} />
     <Route path="/radio/:slug/" element={<RadioDetail initial={initial} />} />
     <Route path="/favoritos/" element={<Favorites />} />
@@ -46,6 +50,7 @@ export function App({ initial }: { initial?: Radio }) {
     <Route path="/privacidade/" element={<Legal />} />
     <Route path="/painel/" element={<OwnerLayout />}>
       <Route index element={<Dashboard />} />
+      <Route path="destaques/" element={<OwnerFeatures />} />
       <Route path="dados/" element={<AccountProfile />} />
       <Route path="radios/" element={<Navigate to="/painel/" replace />} />
       <Route path="radios/nova/" element={<RadioForm />} />

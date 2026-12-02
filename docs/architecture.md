@@ -94,3 +94,12 @@ O registro pendente fica em opções sem autoload e não possui sessão nem cont
 A exclusão serializa o acesso à estação e aos pedidos de remoção vinculados. O catálogo, o sitemap e as páginas consultam os registros publicados atuais. Para extensões de cache, o hook `a7r_radio_deleted` informa ID e slug depois do commit.
 
 O endpoint de estatísticas utilizado no repositório Geração Vinil FM devolveu HTTP 200 sem oferecer CORS à origem do portal. O repositório A7 Jovem Guarda FM não consulta metadados. O player do portal usa as trilhas nativas disponíveis após `playing` e cancela os listeners ao pausar ou trocar de rádio. Ambos os modos exibem a mesma informação, com a identidade da rádio como fallback.
+
+
+## Módulo comercial 2.4.0
+
+O WordPress é a fonte dos planos, contratações e configurações. Períodos comerciais guardam relações por identificador, o nome da rádio e o snapshot do plano. A ausência posterior da rádio ou do proprietário não torna o histórico ilegível. A grade consulta somente estações aprovadas com período vigente e sorteia IDs em memória antes de carregar os detalhes da seleção. As rotas REST públicas entregam somente dados comerciais publicados e o painel privado cruza titularidade atual com a registrada.
+
+O instante final de um plano mensal novo é o aniversário de calendário, ajustado ao último dia válido do mês. O último dia exibido é o dia civil anterior ao término exclusivo. A renovação usa o limite do registro anterior e a mudança de cálculo não regrava dados. A resposta privada do painel acrescenta os dias restantes, o progresso, a data do encerramento manual e a indicação da preferência de métricas, mantendo os campos existentes.
+
+A tarefa comercial usa WP-Cron e wp_mail. As notificações usam um template compartilhado com UTF-8 declarado no corpo e no MIME. Avisos, renovações, expirações e ativações ficam identificados por contratação, evento e destinatário. As referências de visualizações vêm do contador existente. A vigência e o fim da elegibilidade continuam independentes da passagem do Cron. A configuração, o esquema e o rollback estão no [guia comercial 2.4.0](atualizacao-comercial-2.4.0.md).

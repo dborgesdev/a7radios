@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Heart, Menu, Search, UserRound } from "lucide-react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { CommercialBanner } from "./CommercialBanner";
+import type { Commercial } from "../commercial";
 import { useAuth } from "../auth";
 import { demo, useApi } from "../api";
 import type { Category } from "../domain";
@@ -11,6 +13,9 @@ export function Layout() {
   const categories = useApi<Category[]>("/categories");
   const [menu, setMenu] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const publicPage = /^\/(?:$|(?:radios|favoritos|termos|privacidade)\/?$|radio\/[^/]+\/?$)/.test(pathname);
+  const commercial = useApi<Commercial>(publicPage ? "/commercial" : null);
   function closeNavigation(event: React.MouseEvent<HTMLElement>) {
     if (event.target instanceof Element && event.target.closest("a"))
       setMenu(false);
@@ -120,6 +125,7 @@ export function Layout() {
           </Link>
         </div>
       </header>
+      {publicPage && commercial.data?.banner && <CommercialBanner />}
       {demo && (
         <div className="demo-notice">
           DEMO · Catálogo sintético para avaliação local

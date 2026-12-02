@@ -2,7 +2,7 @@
 /**
  * Plugin Name: A7 Rádios On-Line
  * Description: Catálogo, proprietários, moderação e páginas públicas A7.
- * Version: 2.3.0
+ * Version: 2.4.0
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
@@ -20,6 +20,12 @@ require __DIR__ . '/delete-radio.php';
 require __DIR__ . '/documents.php';
 require __DIR__ . '/requests.php';
 require __DIR__ . '/public.php';
+require __DIR__ . '/commercial.php';
+require __DIR__ . '/commercial-public.php';
+require __DIR__ . '/commercial-actions.php';
+require __DIR__ . '/commercial-cron.php';
+require __DIR__ . '/commercial-admin.php';
+require __DIR__ . '/commercial-admin-features.php';
 
 register_activation_hook(__FILE__, __NAMESPACE__ . '\install');
 add_action('init', __NAMESPACE__ . '\register_categories');
@@ -27,7 +33,7 @@ add_action('rest_api_init', __NAMESPACE__ . '\register_api');
 add_action('admin_menu', __NAMESPACE__ . '\register_admin');
 add_action('parse_request', __NAMESPACE__ . '\render_route', 1);
 add_action('a7r_cleanup_limits', __NAMESPACE__ . '\cleanup_limits');
-register_deactivation_hook(__FILE__, static function () { wp_clear_scheduled_hook('a7r_cleanup_limits'); });
+register_deactivation_hook(__FILE__, static function () { wp_clear_scheduled_hook('a7r_cleanup_limits'); wp_clear_scheduled_hook('a7r_commercial_tick'); });
 
 function origin(): string {
     if (defined('A7R_ORIGIN')) return rtrim(A7R_ORIGIN, '/');

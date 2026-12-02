@@ -52,3 +52,8 @@ node scripts/test-local.mjs
 O teste HTTP cria dois proprietários DEMO no banco descartável e exercita login, recuperação, nonce, isolamento, envio, revisão, aprovação, rejeição, arquivamento e SEO sem JavaScript. Por padrão, arquiva a rádio de teste ao final. Para conservar uma rádio DEMO aprovada no banco local, execute com `$env:A7_KEEP_DEMO = '1'`. Se mudar a porta, ajuste `A7R_ORIGIN` e `$env:A7_TEST_ORIGIN` para o mesmo endereço.
 
 Consulte [arquitetura](docs/architecture.md) e [HostGator, publicação e rollback](docs/deployment.md).
+
+
+## Módulo comercial
+
+A atualização 2.4.0 acrescenta planos, contratações, cortesias, renovações e uma grade comercial na Home. Consulte o [guia de atualização comercial](docs/atualizacao-comercial-2.4.0.md) para instalar o release e configurar o WordPress.

@@ -77,6 +77,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'recover' | 'r
     {!(reset && notice) && <form className="form" onSubmit={submit}>
       {mode === 'register' && <div><label>Nome público<input name="name" autoComplete="nickname" required maxLength={80} aria-describedby={failure?.field === 'name' ? 'error-name' : undefined} /></label>{fieldError('name')}</div>}
       {!reset && <div><label>E-mail<input name="email" type="email" autoComplete="email" required maxLength={100} aria-describedby={failure?.field === 'email' ? 'error-email' : undefined} /></label>{fieldError('email')}</div>}
+      {mode === 'register' && <div><label>WhatsApp com código do país<input name="whatsapp" type="tel" autoComplete="tel" placeholder="+55 (00) 00000-0000" maxLength={32} required aria-describedby={failure?.field === 'whatsapp' ? 'error-whatsapp' : undefined} /></label>{fieldError('whatsapp')}</div>}
       {(mode === 'login' || mode === 'register' || reset) && <div>
         <PasswordField label={reset ? 'Nova senha' : 'Senha'} name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           required maxLength={mode === 'login' ? 512 : undefined} aria-describedby={failure?.field === 'password' ? 'error-password' : mode !== 'login' ? 'password-rules' : undefined} />

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
+import { get } from 'node:http'
 
 const origin = process.env.A7_TEST_ORIGIN ?? 'http://127.0.0.1:8173'
 assert.match(origin, /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/, 'Use a WordPress local descartável.')
@@ -28,7 +29,7 @@ function client() {
     }
     return result
   }
-  return { request }
+  return { request, cookies }
 }
 
 function form(fields) {
@@ -69,9 +70,9 @@ async function confirmation(browser, address) {
 async function owner(label) {
   const browser = client()
   const credentials = { email: 'a7-' + label + '-' + suffix + '@example.test', password: ownerPassword }
-  await action(browser, 'register', { ...credentials, name: 'DEMO ' + label })
+  await action(browser, 'register', { ...credentials, whatsapp: '+55 (43) 99999-1234', name: 'DEMO ' + label })
   await action(browser, 'login', credentials, 403)
-  await action(browser, 'register', { ...credentials, name: 'Tentativa duplicada' }, 409)
+  await action(browser, 'register', { ...credentials, whatsapp: '+5543999991234', name: 'Tentativa duplicada' }, 409)
   await confirmation(browser, credentials.email)
   await action(browser, 'login', credentials)
   const response = await browser.request(ajax + 'session')
@@ -84,10 +85,53 @@ async function owner(label) {
 
 const anon = client()
 const admin = client()
+const alternateHost = await new Promise((resolve, reject) => {
+  get(origin + '/recuperar-senha/?key=demo&login=demo', { headers: { Host: 'www.example.test' } }, response => {
+    response.resume()
+    resolve(response)
+  }).on('error', reject)
+})
+assert.equal(alternateHost.statusCode, 302)
+assert.equal(alternateHost.headers.location, origin + '/recuperar-senha/?key=demo&login=demo')
+assert.match(alternateHost.headers['cache-control'], /no-store/)
+const csrfBrowser = client()
+const [firstBootstrap, secondBootstrap] = await Promise.all([
+  csrfBrowser.request(ajax + 'session'), csrfBrowser.request(ajax + 'session'),
+])
+for (const response of [firstBootstrap, secondBootstrap]) {
+  assert.match(response.headers.get('cache-control'), /private.*no-store/)
+  const cookie = response.headers.getSetCookie().find(value => value.startsWith('a7r_csrf='))
+  assert.match(cookie, /; path=\/app\/wp-admin\/admin-ajax\.php; HttpOnly; SameSite=Strict/i)
+  assert.doesNotMatch(cookie, /; domain=/i)
+}
+const [firstSession, secondSession] = await Promise.all([json(firstBootstrap, 200), json(secondBootstrap, 200)])
+assert.notEqual(firstSession.csrf, secondSession.csrf)
+const staleCsrf = [firstSession.csrf, secondSession.csrf].find(token => token !== csrfBrowser.cookies.get('a7r_csrf'))
+for (const name of ['login', 'register', 'recover', 'reset', 'resend', 'logout']) {
+  const response = await csrfBrowser.request(ajax + name, { method: 'POST', body: form({ csrf: staleCsrf }) })
+  assert.match(response.headers.get('cache-control'), /private.*no-store/)
+  assert.equal((await json(response, 403)).code, 'a7r_invalid_csrf')
+}
+const sessionAfterRace = await csrfBrowser.request(ajax + 'session')
+assert.equal(sessionAfterRace.headers.getSetCookie().length, 0)
+const { csrf } = await json(sessionAfterRace, 200)
+assert.equal(csrf, csrfBrowser.cookies.get('a7r_csrf'))
+const wrongOrigin = await csrfBrowser.request(ajax + 'login', {
+  method: 'POST', headers: { Origin: 'https://example.test' }, body: form({ csrf: staleCsrf }),
+})
+assert.equal((await json(wrongOrigin, 403)).code, undefined)
+assert.equal((await json(await csrfBrowser.request(ajax + 'logout', {
+  method: 'POST', body: form({ csrf }),
+}), 403)).code, undefined)
+csrfBrowser.cookies.set('a7r_csrf', 'malformed-cookie')
+const legacy = await json(await csrfBrowser.request(ajax + 'session'), 200)
+assert.match(legacy.csrf, /^[a-f0-9]{64}$/)
+assert.equal(legacy.csrf, csrfBrowser.cookies.get('a7r_csrf'))
+console.log('OK corrida de inicialização, token antigo, cookie inválido, origem e logout sem sessão')
 const ownerA = await owner('A')
 const ownerB = await owner('B')
 await action(admin, 'login', { email, password })
-await action(anon, 'register', { email: suffix + '@mail-failure.example.com', name: 'Falha de e-mail', password: ownerPassword }, 503)
+await action(anon, 'register', { email: suffix + '@mail-failure.example.com', name: 'Falha de e-mail', password: ownerPassword, whatsapp: '+5543999991234' }, 503)
 await action(anon, 'confirm', { token: 'inválido' }, 400)
 const profileHeaders = { 'X-WP-Nonce': ownerA.nonce }
 const newEmail = 'a7-updated-' + suffix + '@example.test'
@@ -95,6 +139,7 @@ const pending = await json(await ownerA.request(rest + '/me/profile', { method: 
   body: form({ name: 'Novo Nome', email: newEmail }) }), 200)
 assert.equal(pending.name, 'Novo Nome')
 assert.equal(pending.email, ownerA.email)
+assert.equal(pending.whatsapp, '+5543999991234')
 assert.equal(pending.pendingEmail, newEmail)
 await confirmation(anon, newEmail)
 assert.equal((await json(await ownerA.request(rest + '/me/profile', { headers: profileHeaders }), 200)).email, newEmail)
@@ -244,6 +289,57 @@ await verify(await anon.request('/app/wp-admin/'), 302)
 await verify(await anon.request('/app/wp-json/'), 200)
 await verify(await anon.request('/app/wp-login.php'), 200)
 console.log('OK HTML livre de dependência de JS, status 200/301/404, canonical, OG, Twitter, JSON-LD, imagem, sitemap e rotas /app/')
+
+const commercialPath = '/destaque-sua-radio/'
+const plansPage = '/app/wp-admin/admin.php?page=a7r-plans'
+const featurePage = '/app/wp-admin/admin.php?page=a7r-features'
+const commercialForm = await verify(await admin.request(plansPage), 200)
+const commercialNonce = commercialForm.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
+assert.ok(commercialNonce)
+async function commercialAction(fields, expected = 303, browser = admin) {
+  return verify(await browser.request('/app/wp-admin/admin-post.php', {
+    method: 'POST', body: form({ action: 'a7r_commercial', _wpnonce: commercialNonce, ...fields }),
+  }), expected)
+}
+const commercialHTML = await verify(await anon.request(commercialPath), 200)
+assert.match(commercialHTML, /<h1>Sua rádio em destaque para mais ouvintes\.<\/h1>/)
+assert.match(commercialHTML, /property="og:url"/)
+assert.ok((await verify(await anon.request('/sitemap.xml'), 200)).includes(commercialPath))
+assert.match(html, /Conheça os planos/)
+await verify(await anon.request(commercialPath, { method: 'HEAD' }), 200)
+const planName = 'Plano QA ' + suffix
+await commercialAction({ operation: 'plan', name: planName, price: '29,90', duration: 1, unit: 'months', active: 1 })
+const commercialData = await json(await anon.request(rest + '/commercial'), 200)
+const plan = commercialData.plans.find(entry => entry.name === planName)
+assert.equal(plan.price, 'R$ 29,90')
+assert.equal(plan.duration, '1 mês')
+assert.match(await verify(await anon.request(commercialPath), 200), /https:\/\/wa\.me\/5543998461977\?text=/)
+const starts = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: process.env.A7_TEST_WP_TZ ?? 'UTC' }).format(new Date())
+const entry = { operation: 'create', radio_id: radio.id, kind: 'commercial', plan_id: plan.id, price: '25,00', starts }
+await commercialAction(entry, 403, ownerA)
+const attempts = await Promise.all([entry, entry].map(fields => admin.request('/app/wp-admin/admin-post.php', {
+  method: 'POST', body: form({ action: 'a7r_commercial', _wpnonce: commercialNonce, ...fields }),
+})))
+assert.deepEqual(attempts.map(response => response.status).sort(), [303, 400])
+await commercialAction({ operation: 'delete-plan', id: plan.id }, 400)
+const discovery = await json(await anon.request(rest + '/discovery'), 200)
+assert.equal(discovery.suggested.filter(entry => entry.id === radio.id).length, 1)
+assert.doesNotMatch(JSON.stringify(discovery.suggested), /owner_id|plan_snapshot|whatsapp/)
+const ownerCommercial = await ownerA.request(rest + '/me/features', { headers })
+assert.match(ownerCommercial.headers.get('cache-control'), /no-store/)
+assert.equal((await json(ownerCommercial, 200)).find(entry => entry.radio.id === radio.id).feature.plan, planName)
+assert.ok(!(await json(await ownerB.request(rest + '/me/features', { headers: { 'X-WP-Nonce': ownerB.nonce } }), 200)).some(entry => entry.radio.id === radio.id))
+const ledger = await verify(await admin.request(featurePage + '&radio=' + radio.id), 200)
+const featureId = ledger.match(/page=a7r-features(?:&#038;|&amp;|&)id=(\d+)/)?.[1]
+assert.ok(featureId, ledger.slice(-1000))
+await commercialAction({ operation: 'renew', id: featureId, plan_id: plan.id, price: '25,00', starts })
+assert.equal((await json(await anon.request(rest + '/discovery'), 200)).suggested.filter(entry => entry.id === radio.id).length, 1)
+await commercialAction({ operation: 'close', id: featureId })
+assert.ok(!(await json(await anon.request(rest + '/discovery'), 200)).suggested.some(entry => entry.id === radio.id))
+await commercialAction({ operation: 'plan', id: plan.id, name: planName + ' atualizado', price: '99,90', duration: 3, unit: 'months' })
+assert.ok(!(await json(await anon.request(rest + '/commercial'), 200)).plans.some(entry => entry.id === plan.id))
+assert.ok((await verify(await admin.request(featurePage + '&id=' + featureId), 200)).includes(planName))
+console.log('OK módulo comercial: planos, vigência, conflito, renovação, histórico, privacidade e SEO')
 
 async function revision(name, replaceImage = false, app = {}, expected = 201) {
   const current = await json(await ownerA.request(privatePath, { headers }), 200)

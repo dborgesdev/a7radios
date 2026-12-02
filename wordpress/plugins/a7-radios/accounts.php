@@ -38,9 +38,9 @@ function send_confirmation(string $key, array $record): array|\WP_Error {
     return ['message' => 'Enviamos um link de confirmação para o endereço informado.'];
 }
 
-function registration_confirmation(string $email, string $name = '', string $password = ''): array|\WP_Error {
+function registration_confirmation(string $email, string $name = '', string $password = '', string $phone = ''): array|\WP_Error {
     $key = 'a7r_confirmation_r.' . hash_hmac('sha256', strtolower($email), wp_salt('nonce'));
-    return account_lock('email:' . strtolower($email), static function () use ($email, $name, $password, $key) {
+    return account_lock('email:' . strtolower($email), static function () use ($email, $name, $password, $phone, $key) {
         if (email_exists($email)) return err('Este e-mail já está cadastrado.', 409, 'email');
         wp_cache_delete($key, 'options');
         wp_cache_delete('notoptions', 'options');
@@ -48,7 +48,7 @@ function registration_confirmation(string $email, string $name = '', string $pas
         if ($password !== '' && is_array($pending) && $pending['expires'] + DAY_IN_SECONDS >= time()) {
             return err('Já existe uma confirmação pendente. Use Reenviar confirmação.', 409, 'email');
         }
-        if ($password !== '') $pending = ['email' => $email, 'name' => $name, 'passwordHash' => wp_hash_password($password)];
+        if ($password !== '') $pending = ['email' => $email, 'name' => $name, 'passwordHash' => wp_hash_password($password), 'whatsapp' => $phone];
         if (!is_array($pending) || ($pending['expires'] ?? PHP_INT_MAX) + DAY_IN_SECONDS < time()) {
             return err('Cadastro pendente indisponível. Preencha o cadastro novamente.', 404, 'email');
         }
@@ -84,7 +84,7 @@ function confirm_address(string $token): array|\WP_Error {
             add_filter('wp_pre_insert_user_data', $hash, 10, 2);
             try {
                 $result = wp_insert_user(['user_login' => $login, 'user_email' => $record['email'],
-                    'user_pass' => wp_generate_password(32, true, true), 'role' => 'a7r_owner'] + public_name_fields($record['name']));
+                    'user_pass' => wp_generate_password(32, true, true), 'role' => 'a7r_owner', 'meta_input' => empty($record['whatsapp']) ? [] : ['a7r_whatsapp' => $record['whatsapp']]] + public_name_fields($record['name']));
             } finally { remove_filter('wp_pre_insert_user_data', $hash, 10); }
             }
             if (is_wp_error($result)) return err('Não foi possível confirmar o endereço agora.', 503);
@@ -103,6 +103,7 @@ function owner_profile(): array {
     $user = get_userdata(get_current_user_id());
     $pending = get_option(profile_key($user->ID));
     return ['name' => $user->display_name, 'email' => $user->user_email,
+        'whatsapp' => (string) get_user_meta($user->ID, 'a7r_whatsapp', true),
         'pendingEmail' => ($pending['expires'] ?? 0) > time() ? $pending['email'] : null];
 }
 
@@ -112,7 +113,11 @@ function update_profile(\WP_REST_Request $request): array|\WP_Error {
     $email = is_string($request['email']) ? trim($request['email']) : '';
     if (is_wp_error($name)) return $name;
     if (!valid_email_input($email)) return err('Informe um e-mail válido.', 422, 'email');
-    return account_lock('profile:' . $id, static function () use ($id, $name, $email) {
+    $phone = $request->has_param('whatsapp') && is_string($request['whatsapp']) ? trim($request['whatsapp']) : null;
+    if ($request->has_param('whatsapp') && ($phone === null || ($phone !== '' && !phone_number($phone)))) {
+        return err('Informe um WhatsApp válido com código do país.', 422, 'whatsapp');
+    }
+    return account_lock('profile:' . $id, static function () use ($id, $name, $email, $phone) {
         $user = get_userdata($id);
         $key = profile_key($id);
         $pending = get_option($key);
@@ -126,6 +131,13 @@ function update_profile(\WP_REST_Request $request): array|\WP_Error {
         if ($name !== $user->display_name) {
             $result = wp_update_user(['ID' => $id] + public_name_fields($name));
             if (is_wp_error($result)) return err('Não foi possível salvar o nome.', 503, 'name');
+        }
+        if ($phone === '') delete_user_meta($id, 'a7r_whatsapp');
+        elseif ($phone !== null) {
+            $normalized = phone_number($phone);
+            if ($normalized !== get_user_meta($id, 'a7r_whatsapp', true) && !update_user_meta($id, 'a7r_whatsapp', $normalized)) {
+                return err('Não foi possível salvar o WhatsApp.', 503, 'whatsapp');
+            }
         }
         return owner_profile();
     });

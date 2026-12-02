@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { AudioLines, Grid2X2, Headphones, Music2, RadioTower, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useApi } from '../api'
-import { Empty, RadioCards } from '../components/RadioCards'
+import { Empty } from '../components/RadioCards'
+import { FeaturedRadios } from '../components/FeaturedRadios'
 import { RadioShelf } from '../components/RadioShelf'
 import type { Category, Radio } from '../domain'
 
@@ -44,15 +45,7 @@ export function Home() {
       </div>
     </section>
     <div className="home-content">
-      <div className="shell home-news">
-      {!!discovery.data?.latest.length && <RadioShelf id="novidades" title="Novidades" radios={discovery.data.latest}
-        action={<Link className="button secondary" to="/radios/">Ver todas as rádios</Link>} />}
-      {!discovery.data?.latest.length && <section className="content-section">
-        <div className="section-heading"><h2>Novidades</h2><Link className="button secondary" to="/radios/">Ver todas as rádios</Link></div>
-        {discovery.loading ? <div className="placeholder" role="status">Carregando rádios…</div> :
-          <Empty>{discovery.error ?? 'As rádios aprovadas aparecerão aqui.'}</Empty>}
-      </section>}
-      </div>
+      <FeaturedRadios radios={discovery.data?.suggested ?? []} />
       <div className="home-category-band"><section className="shell content-section category-section" id="categorias">
         <div className="section-heading"><div>
           <h2>Explore por categoria</h2></div></div>
@@ -62,11 +55,16 @@ export function Home() {
           return <Link key={category.id} to={'/radios/?' + new URLSearchParams({ category: category.slug })}><Icon size={25} />{category.name}</Link>
         })}</div> : !categories.loading && !categories.error && <Empty>As categorias aparecem conforme as rádios são publicadas.</Empty>}
       </section></div>
-      {!!discovery.data?.suggested.length && <section className="shell content-section home-suggestions" aria-labelledby="sugestoes">
-        <div className="section-heading"><h2 id="sugestoes">Sugestões para você</h2></div>
-        <RadioCards radios={discovery.data.suggested} compactLocation />
-        <div className="suggestions-action"><Link className="button primary" to="/radios/">Ver todas as rádios</Link></div>
+      <div className="shell home-news">
+      {!!discovery.data?.latest.length && <RadioShelf id="novidades" title="Novidades" radios={discovery.data.latest}
+        action={<Link className="button secondary" to="/radios/">Ver todas as rádios</Link>} />}
+      {!discovery.data?.latest.length && <section className="content-section">
+        <div className="section-heading"><h2>Novidades</h2><Link className="button secondary" to="/radios/">Ver todas as rádios</Link></div>
+        {discovery.loading ? <div className="placeholder" role="status">Carregando rádios…</div> :
+          <Empty>{discovery.error ?? 'As rádios aprovadas aparecerão aqui.'}</Empty>}
       </section>}
+      </div>
+
     </div>
   </>
 }

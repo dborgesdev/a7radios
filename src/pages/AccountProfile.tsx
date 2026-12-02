@@ -3,7 +3,7 @@ import { api, ApiError, useApi } from '../api'
 import { useAuth } from '../auth'
 import { PageHero } from '../components/PageHero'
 
-type Profile = { name: string; email: string; pendingEmail?: string | null }
+type Profile = { name: string; email: string; whatsapp: string; pendingEmail?: string | null }
 
 export function AccountProfile() {
   const { value, refresh } = useAuth()
@@ -35,6 +35,7 @@ export function AccountProfile() {
         <label>Nome público<input name="name" defaultValue={profile.name} required maxLength={80} /></label>
         {failure?.field === 'name' && <p role="alert" className="error">{failure.message}</p>}
         <label>E-mail<input name="email" autoComplete="email" type="email" defaultValue={profile.pendingEmail ?? profile.email} required maxLength={100} /></label>
+        <label>WhatsApp com código do país<input key={profile.whatsapp} name="whatsapp" type="tel" autoComplete="tel" placeholder="+55 (00) 00000-0000" maxLength={32} defaultValue={profile.whatsapp} /></label>
         {profile.pendingEmail && <p className="muted">E-mail atual: {profile.email}. Aguardando confirmação de {profile.pendingEmail}.</p>}
         {failure && failure.field !== 'name' && <p role="alert" className="error">{failure.message}</p>}
         {notice && <p role="status">{notice}</p>}

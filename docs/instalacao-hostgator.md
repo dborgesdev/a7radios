@@ -38,3 +38,13 @@ Substitua o plugin pelo ZIP `a7-radios-wordpress-2.3.0.zip` no painel WordPress 
 Esta atualização não exige edição do `.htaccess` nem do `wp-config.php`. Preserve as configurações atuais, o banco e os arquivos de mídia. Os links por plataforma são armazenados nos snapshots existentes. Quem já tinha um link único continua com ele. Revisões continuam sujeitas à aprovação antes da exposição pública.
 
 A página PHP carrega o CSS no HTML inicial. Se o manifesto estiver indisponível, o PHP resolve os assets compilados a partir do `index.html`. Mantenha o HTML e sua versão correspondente do frontend juntos durante a troca.
+
+## Correção de autenticação 2.3.1
+
+1. Faça backup dos arquivos publicados. Na raiz do domínio identificada pelo cPanel, envie os novos arquivos com hash da pasta `assets/` do ZIP `a7-radios-frontend-2.3.1.zip`. Mantenha os arquivos com hash da versão anterior durante a troca.
+2. Substitua o plugin ativo em `RAIZ/app/wp-content/plugins/a7-radios/` com `a7-radios-wordpress-2.3.1.zip`. Para uma atualização por Gerenciador de Arquivos a partir da 2.3.0, os arquivos PHP alterados são `a7-radios.php`, `auth.php` e `public.php`.
+3. Publique o `index.html` e o `.vite/manifest.json` do mesmo ZIP do frontend. O plugin usa o manifesto para selecionar o bundle e, se o manifesto faltar, recorre ao HTML. Preserve `.htaccess`, `/app/.htaccess` e a configuração existente. Confirme a origem efetiva do plugin como `https://a7radios.com.br` e as URLs do WordPress sob `https://a7radios.com.br/app`.
+4. Se houver cache de página, proxy ou CDN, configure o bypass de `/app/wp-admin/admin-ajax.php` e limpe entradas antigas desse endpoint e do HTML do portal, inclusive nas variantes HTTP e www. O bootstrap e as respostas de autenticação devem passar com `Cache-Control: private, no-store, max-age=0`. A primeira sessão sem cookie deve entregar `Set-Cookie` com `Path=/app/wp-admin/admin-ajax.php`, `Secure`, `HttpOnly` e `SameSite=Strict`, sem atributo Domain.
+5. Em uma janela privativa, confirme que as páginas do portal abertas por HTTP ou www redirecionam para HTTPS sem www e que `admin-ajax.php` na origem canônica responde sem redirecionamento. Teste login e logout com uma conta controlada, inclusive com duas abas abertas, e confirme o carregamento dos novos assets.
+
+O plugin marca com `a7r_invalid_csrf` apenas o HTTP 403 por falha do token antes da operação. O frontend atualiza a sessão e repete esse POST uma única vez. Publique os dois componentes juntos para ativar a recuperação. O hotfix usa o banco existente, sem migração. Para reverter, restaure o plugin, o HTML e o manifesto anteriores em conjunto.

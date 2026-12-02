@@ -54,3 +54,51 @@
 .a7r-admin .a7r-edit-heading h2 { overflow-wrap:anywhere; }
 .a7r-admin .a7r-current-art label { flex:1 1 210px; min-width:0; max-width:100%; }
 .a7r-admin .a7r-current-art input[type=file] { display:block; width:100%; min-width:0; box-sizing:border-box; }
+
+.a7-commerce { --a7-accent: #881f37; max-width: 1440px; }
+.a7-commerce-header { background: linear-gradient(125deg, #21151c, #581e2c); color: white; border-radius: 14px; padding: 24px; margin: 18px 0; }
+.a7-commerce-header h1 { color: white; font-size: 28px; font-weight: 650; }
+.a7-commerce-header p { margin: 4px 0 12px; color: #f3e4e7; }
+.a7-commerce .button-primary { background: var(--a7-accent); border-color: var(--a7-accent); }
+.a7-commerce .button-primary:hover { background: #6a162a; border-color: #6a162a; }
+.a7-commerce-header .button-primary { background: #fff; border-color: #fff; color: #581e2c; }
+.a7-commerce-header .button-primary:hover { background: #fae6eb; color: #581e2c; }
+.a7-commerce-form { background: #fff; border: 1px solid #ddd5d9; border-radius: 10px; padding: 18px; }
+.a7-commerce-form { max-width: 900px; margin-block: 14px; }
+.a7-commerce-form h2 { margin-top: 0; }
+.a7-commerce-fields, .a7-commerce-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 160px),1fr)); gap: 12px; }
+.a7-commerce-form label { display: grid; gap: 4px; margin-block: 8px; font-weight: 600; }
+.a7-commerce-form label > :is(input:not([type=checkbox]),select,textarea) { width: 100%; max-width: none; font-weight: 400; }
+.a7-commerce-form label.a7-commerce-check { display: flex; align-items: center; gap: 9px; }
+.a7-commerce-metrics strong, .a7-commerce-metrics span { display: block; }
+.a7-commerce-metrics strong { font-size: 24px; }
+.a7-commerce-table { overflow-x: auto; border-radius: 8px; margin-block: 14px; }
+.a7-commerce-table th { font-weight: 650; }
+.a7-commerce-table td { vertical-align: middle; }
+.a7-commerce-logo { vertical-align: middle; border-radius: 6px; object-fit: cover; margin-inline-end: 4px; }
+.a7-commerce-table .a7-commerce-form { display: inline; padding: 0; border: 0; background: transparent; }
+.a7-commerce-status { display: inline-block; border-radius: 999px; padding: 3px 9px; background: #f1e5e9; color: #62172c; font-weight: 600; }
+.a7-commerce-results { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.a7-commerce-metrics > a { display:grid;grid-template-columns:1.6rem 1fr;gap:.35rem .5rem;align-items:center;padding:14px;border:1px solid #d8ced4;border-top:4px solid currentColor;border-radius:10px;background:#fff;text-decoration:none; }
+.a7-commerce-metrics > a > span:last-child { grid-column:1/-1;color:#30252d; }
+.a7-commerce-metrics > a > strong { color:inherit;margin:0; }
+.a7-commerce [data-tone=active] { color:#205b3d;background:#e9f5ed; }
+.a7-commerce [data-tone=notice] { color:#784906;background:#fff3da; }
+.a7-commerce [data-tone=scheduled] { color:#1d507b;background:#e9f2fc; }
+.a7-commerce [data-tone=expired] { color:#8b2539;background:#fbe9ed; }
+.a7-commerce [data-tone=courtesy] { color:#623186;background:#f2eafa; }
+.a7-commerce [data-tone=closed] { color:#514350;background:#eeeaf0; }
+.a7-commerce-table th,.a7-commerce-table td { padding:10px; }
+.a7-commerce-table table { min-width:820px; }
+.a7-commerce-station { display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere; }
+.a7-commerce-station .a7-commerce-logo { flex:none;margin:0; }
+.a7-commerce-station p { margin:3px 0; }
+.a7-commerce-actions { display:flex;flex-wrap:wrap;gap:4px; }
+.a7-commerce-block { border:1px solid #e2d9de;border-radius:8px;padding:12px 14px;margin:0 0 14px;min-width:0; }
+.a7-commerce-block legend { color:#622138;font-weight:700;padding-inline:5px; }
+.a7-commerce-summary { background:#f8eef2;border-inline-start:4px solid #881f37;padding:12px 15px;border-radius:6px; }
+.a7-commerce-summary h3 { margin-top:0; }
+.a7-commerce-summary dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px; }
+.a7-commerce-summary dt { font-size:12px;color:#674855; }
+.a7-commerce-summary dd { margin:2px 0;font-weight:700;overflow-wrap:anywhere; }

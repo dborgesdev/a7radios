@@ -21,6 +21,7 @@ function render_route(): void {
     if (preg_match('#^/sitemap(?:-([1-9][0-9]{0,5}))?\.xml$#D', $path, $matches)) sitemap((int) ($matches[1] ?? 0));
 
     if (preg_match('#^/radio/([a-z0-9-]{1,180})/?$#D', $path, $matches)) {
+        redirect_portal_origin($path);
         $radio = public_by_slug($matches[1]);
         if (!$radio) {
             html_page('Rádio indisponível', 'Esta rádio não está disponível.', null, false, 404);
@@ -36,6 +37,7 @@ function render_route(): void {
 
     $routes = [
         '/' => 'A7 Rádios On-Line | Do Brasil para o mundo',
+        '/destaque-sua-radio' => 'Destaque sua rádio | A7 Rádios',
         '/radios' => 'Rádios | A7 Rádios',
         '/favoritos' => 'Favoritos | A7 Rádios',
         '/login' => 'Entrar | A7 Rádios',
@@ -46,13 +48,15 @@ function render_route(): void {
         '/privacidade' => 'Privacidade | A7 Rádios',
     ];
     $route = $path === '/' ? '/' : rtrim($path, '/');
-    $is_owner = preg_match('#^/painel(?:/dados|/radios(?:/nova|/[0-9]+/editar)?)?$#D', $route);
+    $is_owner = preg_match('#^/painel(?:/dados|/destaques|/radios(?:/nova|/[0-9]+/editar)?)?$#D', $route);
     if (!isset($routes[$route]) && !$is_owner) return;
+    redirect_portal_origin($path);
     $is_catalog = in_array($route, ['/', '/radios'], true);
-    $index = $is_catalog && empty($_SERVER['QUERY_STRING']) && index_enabled() && has_published();
+    $index = index_enabled() && ($route === '/destaque-sua-radio' || ($is_catalog && empty($_SERVER['QUERY_STRING']) && has_published()));
     $canonical = $is_owner ? null : origin() . ($route === '/' ? '/' : $route . '/');
     $descriptions = [
         '/' => 'Encontre rádios online e ouça suas emissoras favoritas em um só lugar.',
+        '/destaque-sua-radio' => 'Conheça os planos de destaque do A7 Rádios e amplie a visibilidade da sua emissora na página inicial do portal.',
         '/radios' => 'Consulte o catálogo da A7 Rádios e encontre emissoras por nome, categoria ou cidade.',
         '/favoritos' => 'Acesse as Rádios que você marcou como favoritas neste navegador.',
         '/login' => 'Entre na sua conta para cadastrar e acompanhar suas Rádios.',
@@ -63,6 +67,15 @@ function render_route(): void {
     ];
     html_page($routes[$route] ?? 'Painel | A7 Rádios',
         $descriptions[$route] ?? 'Gerencie suas Rádios e acompanhe os envios para análise.', $canonical, $index, 200, null, $route);
+}
+
+function redirect_portal_origin(string $path): void {
+    $request_origin = (is_ssl() ? 'https://' : 'http://') . strtolower($_SERVER['HTTP_HOST'] ?? '');
+    if ($request_origin === origin()) return;
+    $query = $_SERVER['QUERY_STRING'] ?? '';
+    no_store();
+    wp_redirect(origin() . $path . ($query === '' ? '' : '?' . $query), 302, 'A7 Rádios');
+    exit;
 }
 
 function has_published(): bool {
@@ -151,6 +164,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
     <nav class="navigation static-nav" aria-label="Navegação principal"><a href="/">Início</a><a href="/radios/">Rádios</a><a href="/#categorias">Categorias</a></nav>
     <a class="account" href="/login/">Entrar</a>
 </div></header>
+<?php if ($radio || in_array($route, ['/', '/radios', '/favoritos', '/termos', '/privacidade'], true)) commercial_banner_html(); ?>
 <main id="conteudo" class="main">
 <?php if ($radio): ?>
     <header class="station-hero"><div class="shell station-shell">
@@ -181,6 +195,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
         </section>
         <?php radio_links($radio); ?>
     </div>
+<?php elseif ($route === '/destaque-sua-radio'): commercial_page_html(); ?>
 <?php elseif ($route === '/'): ?>
     <section class="hero"><div class="shell hero-inner">
         <div class="hero-copy">
@@ -194,7 +209,15 @@ function html_page(string $title, string $description, ?string $canonical, bool 
         </form>
         <div class="hero-categories"><a href="/radios/">Todas as categorias</a></div>
     </div></section>
-    <div class="shell page"><?php radio_links(); ?></div>
+    <div class="shell page">
+        <?php if ($suggested = featured_radios()): ?><section><h2>Rádios sugeridas</h2><p>Posições de destaque comercial.</p><ul>
+            <?php foreach ($suggested as $station): ?><li><a href="<?= esc_url(radio_url($station['slug'])) ?>"><?= esc_html($station['name']) ?></a></li><?php endforeach; ?>
+        </ul><a class="button primary" href="/radios/">Ver todas as rádios</a></section><?php endif; ?>
+        <?php if ($categories = public_categories()): ?><section id="categorias"><h2>Explore por categoria</h2><ul>
+            <?php foreach ($categories as $category): ?><li><a href="<?= esc_url(add_query_arg('category', $category['slug'], '/radios/')) ?>"><?= esc_html($category['name']) ?></a></li><?php endforeach; ?>
+        </ul></section><?php endif; ?>
+        <?php radio_links(); ?>
+    </div>
 <?php else: ?>
     <div class="shell page"><h1><?= esc_html($route === '/' ? 'Do Brasil para o mundo' : $body_title) ?></h1>
     <?php if ($status === 404 || in_array($route, ['/', '/radios'], true)): ?>
@@ -277,6 +300,7 @@ function sitemap(int $page): never {
             $batch, (max(1, $page) - 1) * $batch
         ), ARRAY_A);
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+        if ($page <= 1) echo '<url><loc>' . esc_xml(origin() . '/destaque-sua-radio/') . '</loc></url>';
         foreach ($rows as $row) {
             echo '<url><loc>' . esc_xml(radio_url($row['slug'])) . '</loc><lastmod>' .
                 esc_xml(published_time($row['updated_at'])) . '</lastmod></url>';
