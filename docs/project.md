@@ -139,3 +139,8 @@ O formulário agrupa identidade, transmissão, apresentação e termo. A sugest�
 O WordPress tem indicadores com links por fila, busca por nome, slug ou ID, seleção por página e moderação em lote com retorno por item. O arquivamento requer motivo e confirmação. Edições administrativas ficam identificadas no histórico. Em rádio publicada, a correção forma uma nova versão. Se houver revisão pendente, o moderador precisa confirmar seu encerramento antes de publicar a correção. Em rádio ainda inédita, a correção permanece na fila.
 
 Critérios de aceite incluem as prateleiras em uma linha, grade completa antes da última página, troca de apresentação do player com áudio contínuo, formulários em desktop e mobile, moderação com sessão e nonce, HTML inicial com metadados individuais e HTTP 404 real para emissora indisponível.
+
+
+## Atualização da página individual — layout do player
+
+Título e favoritos acima de um card amplo em preto/vermelho, capa ou logo quadrado, nome, categoria, metadados e equalizador. Controles, tempo de sessão e visitas na faixa inferior. Recarregar reconecta o stream; compartilhar e localização ficam abaixo. Sem curtidas. Preservar áudio único, autoplay, favoritos, fallback e SEO. Validar desktop, tablet, mobile e regressão do player antes de aprovar.
