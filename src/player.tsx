@@ -418,7 +418,7 @@ export function IntegratedPlayer({
         </div>
 
         <div
-          className="integrated-equalizer mx-auto hidden sm:flex"
+          className="integrated-equalizer mx-auto flex"
           data-playing={playing}
           aria-hidden="true"
         >
