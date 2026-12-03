@@ -108,18 +108,14 @@ function RadioProfile({ radio }: { radio: Radio }) {
             <Link to="/radios/">Rádios</Link>
           </nav>
 
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="min-w-0 break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-              {radio.name}
-            </h1>
-            <div className="station-favorite">
-              <FavoriteButton slug={radio.slug} />
-            </div>
-          </div>
+          <h1 className="station-title text-white">
+            {radio.name}
+          </h1>
 
           <IntegratedPlayer radio={radio} visits={count} />
 
-          <div className="station-actions mt-4 flex flex-wrap items-center gap-3">
+          <div className="station-actions">
+            <FavoriteButton slug={radio.slug} />
             <RadioReconnectButton radio={radio} />
 
             <button type="button" onClick={share} className="button secondary">
@@ -127,21 +123,16 @@ function RadioProfile({ radio }: { radio: Radio }) {
               Compartilhar
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-white/85 lg:ml-auto">
-              <MapPin size={18} aria-hidden="true" />
-
-              {radio.city && (
-                <span className="rounded-lg border border-white/20 bg-white/5 px-3 py-2">
-                  {radio.city}
+            {(radio.city || radio.region || radio.country) && (
+              <div className="station-action-location">
+                <MapPin size={18} aria-hidden="true" />
+                <span>
+                  {[radio.city, radio.region, radio.country]
+                    .filter(Boolean)
+                    .join(", ")}
                 </span>
-              )}
-
-              {(radio.region || radio.country) && (
-                <span className="rounded-lg border border-white/20 bg-white/5 px-3 py-2">
-                  {[radio.region, radio.country].filter(Boolean).join(" - ")}
-                </span>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {sharing && (

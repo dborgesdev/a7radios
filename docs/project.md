@@ -143,4 +143,12 @@ Critérios de aceite incluem as prateleiras em uma linha, grade completa antes d
 
 ## Atualização da página individual — layout do player
 
-Título e favoritos acima de um card amplo em preto/vermelho, capa ou logo quadrado, nome, categoria, metadados e equalizador. Controles, tempo de sessão e visitas na faixa inferior. Recarregar reconecta o stream; compartilhar e localização ficam abaixo. Sem curtidas. Preservar áudio único, autoplay, favoritos, fallback e SEO. Validar desktop, tablet, mobile e regressão do player antes de aprovar.
+Título fluido acima de um card amplo em preto/vermelho, com capa ou logo quadrado, nome, categoria, metadados e equalizador. Controles, tempo de sessão e visitas ficam na faixa inferior do player. Abaixo dele, a ordem é Favoritos, Recarregar, Compartilhar e localização (cidade, estado e país disponíveis). Em telas estreitas, os três botões ocupam a primeira linha com favorito em ícone, e a localização fica centralizada na segunda.
+
+## Refinamento visual da Home
+
+O hero usa o título branco e itálico **“Rádios do Brasil em um só lugar”**, o subtítulo **“Ouça Rádios Online. Escolha uma rádio e ouça grátis!”** com ícone de antena e o formulário de busca. A ordem após o hero é **Novidades**, **Explore por categoria** e **Sugestões para você**.
+
+O equalizador fica no player da página individual. As buscas do cabeçalho, da Home e do catálogo indicam o foco no contorno arredondado do campo.
+
+Para revisar a interface no modo DEMO, execute `$env:VITE_A7_DEMO='1'; pnpm dev --port 4188` no PowerShell. Use `/` para a Home e `/radio/musica-demo/` para a página individual. O modo DEMO de desenvolvimento é usado para aprovação visual.

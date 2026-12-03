@@ -89,3 +89,13 @@ O preview integrado desta auditoria está no loopback `http://127.0.0.1:8174/` e
 ## Publicação 2.1.0
 
 Use o release unificado e o [guia de instalação em produção](instalacao-hostgator.md). O pacote contém as definições finais com cadastro e indexação habilitados. Os exemplos com flags desligadas acima correspondem à preparação histórica e à homologação. Em produção, o roteamento PHP aplica os metadados das páginas públicas e mantém as rotas privadas fora do índice.
+
+## QA dos refinamentos da Home e da página individual
+
+Em 03/12/2026, o preview local DEMO final foi conferido no Edge em 320, 360, 390, 430, 768, 1024, 1280, 1440 e 1920 px. Foram verificados o hero, a ordem original das seções, os nomes longos, as ações abaixo do player e a ausência de rolagem horizontal. As buscas do cabeçalho, da Home e do catálogo foram exercitadas com mouse e teclado, incluindo o acesso ao catálogo pelo menu móvel.
+
+O build de trabalho passou em typecheck, lint e compilação. Os cinco testes do script de release passaram. A regressão do player com o equalizador ampliado passou no Edge em 375, 768, 1024, 1280 e 1440 px, com áudio sintético. A suíte integrada passou antes do ajuste de dimensões do equalizador em uma cópia isolada do WordPress, Apache e MariaDB, incluindo autenticação, titularidade, moderação, HTML inicial sem JavaScript, sitemap e HTTP 200, 301 e 404.
+
+A consulta pública em leitura confirmou o sitemap em `/sitemap.xml`, HTML inicial da rádio publicada com H1, title, canonical e OG, e HTTP 404 para slug inexistente. O CSS e o JavaScript servidos coincidiram byte a byte, por SHA-256, com o build de referência da `main` em `7b6691868e35770563f69ae3f4545d5ba5173866`, revisão também consultada no GitHub. A versão do plugin no servidor e a configuração interna da HostGator ficaram sem confirmação.
+
+Os refinamentos foram implementados em `feat/refinamentos-home-radio`. A publicação e a homologação na HostGator ficam para uma etapa separada.
