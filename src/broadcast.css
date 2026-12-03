@@ -791,6 +791,16 @@ body:has(.player-bar) {
   gap: calc((var(--equalizer-width) - 20 * var(--equalizer-bar-width)) / 19);
   padding-block: max(0px, (4rem - var(--equalizer-max-height)) / 2);
 }
+@media (width < 64rem) {
+  .integrated-equalizer {
+    width: min(70%, 17.5rem);
+    min-height: 0;
+    margin-top: -0.625rem;
+    padding-block: 0;
+    justify-content: space-between;
+    gap: 0;
+  }
+}
 .integrated-equalizer i {
   flex: none;
   width: var(--equalizer-bar-width);
