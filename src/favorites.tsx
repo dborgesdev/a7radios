@@ -23,5 +23,5 @@ export function FavoriteButton({ slug, compact = false }: { slug: string; compac
   const saved = slugs.includes(slug)
   const label = saved ? 'Remover dos favoritos' : 'Adicionar aos favoritos'
   return <button type="button" className={compact ? 'icon-button favorite' : 'button favorite'} aria-pressed={saved}
-    aria-label={label} onClick={() => toggle(slug)}><Heart size={19} fill={saved ? 'currentColor' : 'none'} />{!compact && label}</button>
+    aria-label={label} onClick={() => toggle(slug)}><Heart size={19} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />{!compact && <span>{label}</span>}</button>
 }

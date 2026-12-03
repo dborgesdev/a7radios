@@ -5,6 +5,7 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -417,15 +418,19 @@ export function IntegratedPlayer({
         </div>
 
         <div
-          className="integrated-equalizer mx-auto hidden sm:flex h-16 w-28 items-center justify-center gap-2"
+          className="integrated-equalizer mx-auto hidden sm:flex"
           data-playing={playing}
           aria-hidden="true"
         >
-          {[24, 42, 30, 56, 34, 46, 22].map((height, index) => (
+          {/* Envelope e tempos do slider da A7 Sertanejo Universitário FM. */}
+          {Array.from({ length: 20 }, (_, index) => (
             <i
-              className="w-2"
-              key={height}
-              style={{ height, animationDelay: -index * 0.13 + "s" }}
+              key={index}
+              style={{
+                "--equalizer-peak": 10 + ((index * 7) % 30),
+                animationDuration: `${0.8 + (index % 4) * 0.1}s`,
+                animationDelay: `${index * 0.05}s`,
+              } as CSSProperties}
             />
           ))}
         </div>

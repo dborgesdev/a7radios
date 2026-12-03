@@ -42,7 +42,10 @@ export function Catalog() {
         event.preventDefault()
         update('search', String(new FormData(event.currentTarget).get('search')).trim())
       }}>
-        <label><span><Search size={16} /> Buscar rádio, categoria ou cidade</span><input key={search} type="search" name="search" defaultValue={search} maxLength={100} placeholder="O que você quer ouvir?" /></label>
+        <label>
+          <span><Search size={16} /> Buscar rádio, categoria ou cidade</span>
+          <span className="catalog-search"><input key={search} type="search" name="search" defaultValue={search} maxLength={100} placeholder="O que você quer ouvir?" /></span>
+        </label>
         <label><span><SlidersHorizontal size={16} /> Categoria</span><select value={category} onChange={event => update('category', event.target.value)}>
           <option value="">Todas</option>{categories.data?.map(item => <option value={item.slug} key={item.id}>{item.name}</option>)}
         </select></label>

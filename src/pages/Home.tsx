@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { AudioLines, Grid2X2, Headphones, Music2, RadioTower, Search } from 'lucide-react'
+import { AudioLines, Headphones, Music2, RadioTower, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useApi } from '../api'
 import { Empty, RadioCards } from '../components/RadioCards'
@@ -18,13 +18,13 @@ export function Home() {
 
   return <>
     <section className="hero">
-      <div className="broadcast-wave" aria-hidden="true">{[22, 36, 55, 83, 124, 91, 177, 115, 60, 90, 39].map((height, index) =>
-        <i key={height} style={{ height, animationDelay: index * -0.12 + 's' }} />)}</div>
       <div className="shell hero-inner">
         <div className="hero-copy">
-          <p className="hero-label"><RadioTower size={17} /> A7 Rádios On-Line</p>
-          <h1>Rádios do Brasil<br />em um só <em>lugar</em></h1>
-          <p>Encontre emissoras por categoria, região e estilo. Do Brasil para o mundo.</p>
+          <h1>Rádios do Brasil em um só lugar</h1>
+          <p className="hero-subtitle">
+            <RadioTower aria-hidden="true" />
+            <span>Ouça Rádios Online. Escolha uma rádio e ouça grátis!</span>
+          </p>
         </div>
         <form className="hero-search" role="search" onSubmit={event => {
           event.preventDefault()
@@ -34,24 +34,17 @@ export function Home() {
           <label><Search size={24} /><input type="search" name="search" aria-label="Buscar rádio, categoria ou cidade" placeholder="Rádio, categoria ou cidade" /></label>
           <button className="button primary">Buscar</button>
         </form>
-        <div className="hero-categories"><strong>Explore por categoria</strong>
-          {categories.data?.slice(0, 4).map((category, index) => {
-            const Icon = categoryIcons[index]
-            return <Link key={category.id} to={'/radios/?' + new URLSearchParams({ category: category.slug })}><Icon size={18} />{category.name}</Link>
-          })}
-          <Link to="/#categorias"><Grid2X2 size={18} /> Todas as categorias</Link>
-        </div>
       </div>
     </section>
     <div className="home-content">
       <div className="shell home-news">
-      {!!discovery.data?.latest.length && <RadioShelf id="novidades" title="Novidades" radios={discovery.data.latest}
-        action={<Link className="button secondary" to="/radios/">Ver todas as rádios</Link>} />}
-      {!discovery.data?.latest.length && <section className="content-section">
-        <div className="section-heading"><h2>Novidades</h2><Link className="button secondary" to="/radios/">Ver todas as rádios</Link></div>
-        {discovery.loading ? <div className="placeholder" role="status">Carregando rádios…</div> :
-          <Empty>{discovery.error ?? 'As rádios aprovadas aparecerão aqui.'}</Empty>}
-      </section>}
+        {!!discovery.data?.latest.length && <RadioShelf id="novidades" title="Novidades" radios={discovery.data.latest}
+          action={<Link className="button secondary" to="/radios/">Ver todas as rádios</Link>} />}
+        {!discovery.data?.latest.length && <section className="content-section">
+          <div className="section-heading"><h2>Novidades</h2><Link className="button secondary" to="/radios/">Ver todas as rádios</Link></div>
+          {discovery.loading ? <div className="placeholder" role="status">Carregando rádios…</div> :
+            <Empty>{discovery.error ?? 'As rádios aprovadas aparecerão aqui.'}</Empty>}
+        </section>}
       </div>
       <div className="home-category-band"><section className="shell content-section category-section" id="categorias">
         <div className="section-heading"><div>
