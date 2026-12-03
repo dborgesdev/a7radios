@@ -124,13 +124,14 @@ function RadioProfile({ radio }: { radio: Radio }) {
             </button>
 
             {(radio.city || radio.region || radio.country) && (
-              <div className="station-action-location">
-                <MapPin size={18} aria-hidden="true" />
-                <span>
-                  {[radio.city, radio.region, radio.country]
-                    .filter(Boolean)
-                    .join(", ")}
-                </span>
+              <div className="station-action-locations">
+                {[radio.city, [radio.region, radio.country].filter(Boolean).join(" - ")]
+                  .map((location, index) => location && (
+                    <div key={index} className="station-action-location">
+                      <MapPin size={18} aria-hidden="true" />
+                      <span>{location}</span>
+                    </div>
+                  ))}
               </div>
             )}
           </div>

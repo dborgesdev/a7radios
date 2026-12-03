@@ -396,7 +396,7 @@ export function IntegratedPlayer({
                 : "Ouvir rádio"}
           </span>
 
-          <p className="mt-4 break-words text-3xl leading-tight font-extrabold italic tracking-tight sm:text-4xl lg:text-5xl">
+          <p className="station-player-title mt-4 break-words leading-tight font-extrabold italic tracking-tight">
             {radio.name}
           </p>
 
@@ -471,16 +471,7 @@ export function IntegratedPlayer({
           className="integrated-session col-span-full flex min-w-0 flex-1 items-center gap-3"
           data-playing={playing}
         >
-          <SessionTime
-            key={radio.id + ":" + clock.elapsed + ":" + clock.startedAt}
-            clock={clock}
-          />
-
-          <span className="shrink-0 text-sm font-semibold">
-            {playing ? "Ao vivo" : "—"}
-          </span>
-
-          <span className="session-activity" aria-hidden="true" />
+          <SessionProgress clock={clock} playing={playing} />
 
           {current && (
             <button
@@ -549,30 +540,29 @@ function NowPlayingInfo({
   );
 }
 
-function SessionTime({ clock }: { clock: PlaybackClock }) {
-  const [seconds, setSeconds] = useState(() =>
-    Math.floor(
-      (clock.elapsed +
-        (clock.startedAt === null ? 0 : performance.now() - clock.startedAt)) /
-        1000,
-    ),
-  );
+function SessionProgress({ clock, playing }: { clock: PlaybackClock; playing: boolean }) {
+  const [sample, setSample] = useState(() => performance.now());
+  const elapsedSeconds = (clock.elapsed +
+    (clock.startedAt === null ? 0 : Math.max(0, sample - clock.startedAt))) / 1000;
   useEffect(() => {
     if (clock.startedAt === null) return;
-    const startedAt = clock.startedAt;
-    const tick = () =>
-      setSeconds(
-        Math.floor((clock.elapsed + performance.now() - startedAt) / 1000),
-      );
-    const timer = window.setInterval(tick, 200);
+    const timer = window.setInterval(() => setSample(performance.now()), 200);
     return () => window.clearInterval(timer);
   }, [clock]);
+  const seconds = Math.floor(elapsedSeconds);
+  const progress = 0.99 * -Math.expm1(-elapsedSeconds / 180);
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
   if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
   return (
-    <span className="session-time" aria-label="Tempo de reprodução">
-      {parts.map((part) => String(part).padStart(2, "0")).join(":")}
-    </span>
+    <>
+      <span className="session-time" aria-label="Tempo de reprodução">
+        {parts.map((part) => String(part).padStart(2, "0")).join(":")}
+      </span>
+      <span className="shrink-0 text-sm font-semibold">{playing ? "Ao vivo" : "—"}</span>
+      <span className="session-activity" aria-hidden="true">
+        <span style={{ transform: `scaleX(${progress})` }} />
+      </span>
+    </>
   );
 }
 
