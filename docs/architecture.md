@@ -94,3 +94,9 @@ O registro pendente fica em opções sem autoload e não possui sessão nem cont
 A exclusão serializa o acesso à estação e aos pedidos de remoção vinculados. O catálogo, o sitemap e as páginas consultam os registros publicados atuais. Para extensões de cache, o hook `a7r_radio_deleted` informa ID e slug depois do commit.
 
 O endpoint de estatísticas utilizado no repositório Geração Vinil FM devolveu HTTP 200 sem oferecer CORS à origem do portal. O repositório A7 Jovem Guarda FM não consulta metadados. O player do portal usa as trilhas nativas disponíveis após `playing` e cancela os listeners ao pausar ou trocar de rádio. Ambos os modos exibem a mesma informação, com a identidade da rádio como fallback.
+
+## Busca pública e progresso de reprodução
+
+A busca do catálogo exige que cada termo corresponda a pelo menos um campo da versão aprovada. A consulta usa uma collation que ignora caixa e acentos e reconhece as siglas e os nomes dos estados brasileiros. A relevância considera o nome completo, a frase parcial no nome e as correspondências por termo em nome, localização, categoria e descrição. Os filtros e a relevância são aplicados no banco antes da paginação. A consulta usa as projeções e o snapshot existentes, sem migração.
+
+A barra visual da rádio usa a mesma leitura do relógio que alimenta o cronômetro. O preenchimento tende a 99% com constante de 180 segundos de reprodução efetiva. Pausa e buffering congelam o valor, e parada, reconexão explícita ou troca de rádio zeram a sessão. A barra é decorativa e segue a preferência por movimento reduzido.

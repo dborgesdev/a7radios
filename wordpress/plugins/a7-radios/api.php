@@ -76,17 +76,66 @@ function write_permission(\WP_REST_Request $request): bool|\WP_Error {
     return is_wp_error($permission) ? $permission : origin_permission();
 }
 
+function catalog_search(string $search): array {
+    global $wpdb;
+    $terms = array_unique(preg_split('/[^\p{L}\p{N}\p{M}]+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+    if (!$terms) return ['', ''];
+
+    $states = [
+        'AC' => 'Acre', 'AL' => 'Alagoas', 'AP' => 'Amapá', 'AM' => 'Amazonas',
+        'BA' => 'Bahia', 'CE' => 'Ceará', 'DF' => 'Distrito Federal', 'ES' => 'Espírito Santo',
+        'GO' => 'Goiás', 'MA' => 'Maranhão', 'MT' => 'Mato Grosso', 'MS' => 'Mato Grosso do Sul',
+        'MG' => 'Minas Gerais', 'PA' => 'Pará', 'PB' => 'Paraíba', 'PR' => 'Paraná',
+        'PE' => 'Pernambuco', 'PI' => 'Piauí', 'RJ' => 'Rio de Janeiro', 'RN' => 'Rio Grande do Norte',
+        'RS' => 'Rio Grande do Sul', 'RO' => 'Rondônia', 'RR' => 'Roraima',
+        'SC' => 'Santa Catarina', 'SP' => 'São Paulo', 'SE' => 'Sergipe', 'TO' => 'Tocantins',
+    ];
+    $collate = static fn(string $field) => "CONVERT($field USING utf8mb4) COLLATE utf8mb4_unicode_ci";
+    $published = static fn(string $key) => $collate("JSON_UNQUOTE(JSON_EXTRACT(state, '$.published.$key'))");
+    $name = $collate('published_name');
+    $category = $collate('category_name');
+    $city = $published('city');
+    $region = $published('region');
+    $country = $published('country');
+    $description = $published('description');
+    $where = '';
+    $weights = [];
+    $base = count($terms) + 1;
+    $nameWeight = $base ** 2;
+    foreach ($terms as $term) {
+        $pattern = '%' . $wpdb->esc_like($term) . '%';
+        $nameMatch = $wpdb->prepare("$name LIKE %s", $pattern);
+        $categoryMatch = $wpdb->prepare("$category LIKE %s", $pattern);
+        $locationMatch = $wpdb->prepare("$city LIKE %s OR $region LIKE %s OR $country LIKE %s", $pattern, $pattern, $pattern);
+        $normalized = strtolower(remove_accents($term));
+        $aliases = [];
+        foreach ($states as $abbr => $full) {
+            if ($normalized === strtolower($abbr) || str_contains(strtolower(remove_accents($full)), $normalized)) {
+                array_push($aliases, $abbr, $full);
+            }
+        }
+        if ($aliases) {
+            $placeholders = implode(', ', array_fill(0, count($aliases), '%s'));
+            $locationMatch .= $wpdb->prepare(" OR ($country = 'Brasil' AND $region IN ($placeholders))", ...$aliases);
+        }
+        $descriptionMatch = $wpdb->prepare("$description LIKE %s", $pattern);
+        $where .= " AND ($nameMatch OR $locationMatch OR $categoryMatch OR $descriptionMatch)";
+        $weights[] = "CASE WHEN $nameMatch THEN $nameWeight WHEN ($locationMatch) THEN $base WHEN $categoryMatch THEN 1 ELSE 0 END";
+    }
+    $phrase = $wpdb->prepare("CASE WHEN $name = %s THEN 0 WHEN $name LIKE %s THEN 1 ELSE 2 END",
+        $search, '%' . $wpdb->esc_like($search) . '%');
+    return [$where, "$phrase ASC, (" . implode(' + ', $weights) . ') DESC, '];
+}
+
 function catalog(\WP_REST_Request $request): array {
     global $wpdb;
     $table = table();
     $page = min(100000, max(1, (int) ($request['page'] ?? 1)));
     $limit = min(50, max(1, (int) ($request['per_page'] ?? 20)));
     $where = "status = 'approved'";
-    $search = is_string($request['search']) ? sanitize_text_field(substr($request['search'], 0, 300)) : '';
-    if ($search !== '') {
-        $pattern = '%' . $wpdb->esc_like($search) . '%';
-        $where .= $wpdb->prepare(" AND (published_name LIKE %s OR category_name LIKE %s OR JSON_UNQUOTE(JSON_EXTRACT(state, '$.published.city')) LIKE %s)", $pattern, $pattern, $pattern);
-    }
+    $search = is_string($request['search']) ? trim(wp_check_invalid_utf8(substr(sanitize_text_field($request['search']), 0, 300), true)) : '';
+    [$searchWhere, $relevance] = catalog_search($search);
+    $where .= $searchWhere;
     if (is_string($request['category']) && $request['category'] !== '') {
         $where .= $wpdb->prepare(' AND category_slug = %s', substr($request['category'], 0, 200));
     }
@@ -97,7 +146,7 @@ function catalog(\WP_REST_Request $request): array {
     }
     $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM $table WHERE $where");
     $rows = $wpdb->get_results($wpdb->prepare(
-        "SELECT * FROM $table WHERE $where ORDER BY approved_at DESC, id DESC LIMIT %d OFFSET %d",
+        "SELECT * FROM $table WHERE $where ORDER BY {$relevance}approved_at DESC, id DESC LIMIT %d OFFSET %d",
         $limit, ($page - 1) * $limit
     ), ARRAY_A);
     return ['items' => array_map(__NAMESPACE__ . '\public_radio', $rows), 'page' => $page,
