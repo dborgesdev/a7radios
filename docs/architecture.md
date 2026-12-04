@@ -2,6 +2,8 @@
 
 O [guia da Hostinger](hostinger.md) descreve as variantes públicas estáticas, a reconciliação de imagens aprovadas e os contratos adicionados aos payloads públicos e privados.
 
+Na 2.5.1, `frontend_dir()` é a referência comum de caminho para o renderer e os armazenamentos de mídia. O endpoint de metadados continua a receber o ID da rádio e a retornar somente o título ou uma resposta 204. O SHOUTcast usa a origem e o SID derivados do snapshot aprovado, com exceções de configuração opcionais. Zeno continua no navegador. Veja os formatos, os limites de segurança e a homologação no [guia da Hostinger](hostinger.md#metadados).
+
 ## Decisão central
 
 Frontend SPA React/Vite estático em `/`, WordPress existente em `/app/`, plugin próprio `wordpress/plugins/a7-radios/` como API, CPT e moderação. Para SEO, a página da rádio **não pode depender de renderização JS**: recomenda-se despacho da rota `/radio/{slug}/` pelo Apache para `app/index.php`, com renderer PHP do plugin lendo os mesmos dados aprovados do WP e emitindo HTML inicial, metadados e asset Vite/React para aprimoramento interativo. Projetar compartilhamento visual com componentes React evitando duas implementações completas de interface; se modelo híbrido não entregar consistência, avaliar pré-renderização estática automática em cada aprovação/remoção. Testar host/rewrites reais. A home e o catálogo podem ser SPA mas devem ter metadados estáveis e links HTML adequados; avaliar HTML indexável para catálogo se SEO for objetivo.

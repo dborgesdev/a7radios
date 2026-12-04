@@ -3,35 +3,87 @@ namespace A7Radios;
 defined('ABSPATH') || exit;
 
 function shoutcast_origin(string $stream): ?string {
-    if (!external_url($stream)) return null;
-    $parts = wp_parse_url($stream);
-    if (isset($parts['query']) || isset($parts['fragment'])) return null;
-    $origins = [
-        'https://s04.svrdedicado.org:7038/stream' => 'https://s04.svrdedicado.org:7038',
-        'https://s04.svrdedicado.org:8090/stream' => 'https://s04.svrdedicado.org:8090',
-        'https://live9.livemus.com.br:27374/stream' => 'https://live9.livemus.com.br:27374',
-        'https://stm1.painelaudiocast.com.br:7138/stream' => 'https://stm1.painelaudiocast.com.br:7138',
-    ];
-    $configured = defined('A7R_SHOUTCAST_ORIGINS') && is_array(A7R_SHOUTCAST_ORIGINS) ? A7R_SHOUTCAST_ORIGINS : [];
-    $key = 'https://' . strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '');
-    $origin = ($configured + $origins)[$key] ?? null;
-    if (!is_string($origin) || !external_url($origin)
-        || !preg_match('~^https://[a-z][a-z0-9.-]+(?::[0-9]{1,5})?$~D', $origin)) return null;
-    return $origin;
+    return shoutcast_source($stream)['origin'] ?? null;
 }
 
-function fetch_shoutcast_title(string $origin): ?string {
-    if (!function_exists('curl_init')) return null;
-    $host = wp_parse_url($origin, PHP_URL_HOST);
-    $port = wp_parse_url($origin, PHP_URL_PORT) ?: 443;
-    $addresses = @gethostbynamel($host);
-    if (!$addresses || array_filter($addresses, static fn($ip) => !public_ip($ip))) return null;
+function shoutcast_source(string $stream): ?array {
+    if (!external_url($stream)) return null;
+    $parts = wp_parse_url($stream);
+    if (isset($parts['fragment'])) return null;
+    $host = strtolower($parts['host']);
+    if ($host === 'stream.zeno.fm') return null;
+    $origin = 'https://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $path = $parts['path'] ?? '/';
+    $query = $parts['query'] ?? '';
+    $configured = defined('A7R_SHOUTCAST_ORIGINS') && is_array(A7R_SHOUTCAST_ORIGINS) ? A7R_SHOUTCAST_ORIGINS : [];
+    $override = $configured[$origin . ($parts['path'] ?? '') . ($query !== '' ? '?' . $query : '')] ?? null;
 
-    $curl = curl_init($origin . '/stats?json=1');
-    if (!$curl) return null;
+    // Infer only from conventional audio routes. Other mounts may use an explicit mapping.
+    $known = preg_match('~^/(?:stream(?:/([1-9][0-9]{0,5}))?/?|;(?:stream\.mp3)?)$~Di', $path, $mount)
+        || ($path === '/' && isset($parts['port']) && $parts['port'] !== 443);
+    if (!$known && $override === null) return null;
+    $sid = $mount[1] ?? '';
+    if ($query !== '') {
+        if (!preg_match('/^sid=([1-9][0-9]{0,5})$/D', $query, $match) || ($sid !== '' && $sid !== $match[1])) return null;
+        $sid = $match[1];
+    }
+
+    $origin = $override ?? $origin;
+    if (!is_string($origin) || !safe_shoutcast_origin($origin)) return null;
+    return [
+        'origin' => $origin,
+        'endpoint' => $origin . '/stats?json=1' . ($sid !== '' ? '&sid=' . $sid : ''),
+    ];
+}
+
+function safe_shoutcast_origin(string $origin): bool {
+    if (!external_url($origin)
+        || !preg_match('~^https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?$~D', $origin)) return false;
+    $port = wp_parse_url($origin, PHP_URL_PORT) ?? 443;
+    return $port === 443 || ($port >= 1024 && $port <= 65535
+        && !in_array($port, [1433, 1521, 2049, 2375, 2376, 2483, 2484, 3306, 3389, 4369, 5432, 5672, 6379, 6443, 9200, 9300, 11211, 27017, 27018, 27019], true)
+        && ($port < 5900 || $port > 5999));
+}
+
+function public_shoutcast_addresses(array $addresses): bool {
+    foreach ($addresses as $address) {
+        if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)
+            || (int) strtok($address, '.') >= 224) return false;
+    }
+    return $addresses !== [];
+}
+
+function shoutcast_result(int $status, string $body): array {
+    if (($status >= 300 && $status < 400) || in_array($status, [401, 403, 404, 405, 410], true)) {
+        return ['title' => null, 'ttl' => 900];
+    }
+    if ($status !== 200) return ['title' => null, 'ttl' => 120];
+    // Some SHOUTcast servers emit legacy bytes in otherwise valid JSON statistics.
+    $payload = json_decode($body, true, 8, JSON_INVALID_UTF8_SUBSTITUTE);
+    if (!is_array($payload) || !array_key_exists('songtitle', $payload)) return ['title' => null, 'ttl' => 900];
+    $title = $payload['songtitle'];
+    $title = is_string($title) ? trim(wp_html_excerpt(sanitize_text_field($title), 180)) : '';
+    return ['title' => $title !== '' ? $title : null, 'ttl' => $title !== '' ? 30 : 120];
+}
+
+function fetch_shoutcast_stats(array $source): array {
+    $origin = $source['origin'];
+    if (!function_exists('curl_init') || !safe_shoutcast_origin($origin)
+        || !preg_match('~^' . preg_quote($origin, '~') . '/stats\?json=1(?:&sid=[1-9][0-9]{0,5})?$~D', $source['endpoint'])) {
+        return ['title' => null, 'ttl' => 900];
+    }
+    $host = wp_parse_url($origin, PHP_URL_HOST);
+    $port = wp_parse_url($origin, PHP_URL_PORT) ?? 443;
+    // Use IPv4 only and pin all addresses accepted from this lookup.
+    $addresses = @gethostbynamel($host);
+    if (!$addresses || !public_shoutcast_addresses($addresses)) return ['title' => null, 'ttl' => 900];
+
+    $curl = curl_init($source['endpoint']);
+    if (!$curl) return ['title' => null, 'ttl' => 120];
     $body = '';
     $options = [
         CURLOPT_RESOLVE => ["$host:$port:" . implode(',', $addresses)],
+        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROXY => '',
@@ -47,14 +99,11 @@ function fetch_shoutcast_title(string $origin): ?string {
             return strlen($chunk);
         },
     ];
-    if (!curl_setopt_array($curl, $options) || !curl_exec($curl)
-        || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) return null;
-    // Some SHOUTcast servers emit legacy bytes in otherwise valid JSON statistics.
-    $payload = json_decode($body, true, 8, JSON_INVALID_UTF8_SUBSTITUTE);
-    $title = $payload['songtitle'] ?? null;
-    if (!is_string($title)) return null;
-    $title = trim(wp_html_excerpt(sanitize_text_field($title), 180));
-    return $title === '' ? null : $title;
+    if (!curl_setopt_array($curl, $options) || !curl_exec($curl)) {
+        $oversized = in_array(curl_errno($curl), [CURLE_FILESIZE_EXCEEDED, CURLE_WRITE_ERROR], true);
+        return ['title' => null, 'ttl' => $oversized ? 900 : 120];
+    }
+    return shoutcast_result((int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $body);
 }
 
 function radio_metadata(\WP_REST_Request $request): \WP_REST_Response|\WP_Error {
@@ -62,10 +111,10 @@ function radio_metadata(\WP_REST_Request $request): \WP_REST_Response|\WP_Error 
     if (!permit('metadata', ip(), 60, 60)) return err('Limite de consultas atingido.', 429);
     $row = row_by_id((int) $request->get_url_params()['id']);
     if (!$row || $row['status'] !== 'approved') return err('Rádio indisponível.', 404);
-    $origin = shoutcast_origin(state($row)['published']['streamUrl'] ?? '');
-    if (!$origin) return new \WP_REST_Response(null, 204);
+    $source = shoutcast_source(state($row)['published']['streamUrl'] ?? '');
+    if (!$source) return new \WP_REST_Response(null, 204);
 
-    $key = 'a7r_md_' . md5($origin);
+    $key = 'a7r_md_' . md5($source['endpoint']);
     $cached = get_transient($key);
     if ($cached === false) {
         // A cache miss never queues multiple PHP workers behind an upstream request.
@@ -82,14 +131,16 @@ function radio_metadata(\WP_REST_Request $request): \WP_REST_Response|\WP_Error 
             }
             $cached = get_transient($key);
             if ($cached === false) {
-                $cached = ['title' => fetch_shoutcast_title($origin)];
-                set_transient($key, $cached, $cached['title'] === null ? 120 : 30);
+                $result = fetch_shoutcast_stats($source);
+                $cached = ['title' => $result['title'], 'retryAt' => time() + $result['ttl']];
+                set_transient($key, $cached, $result['ttl']);
             }
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
     }
-    $response = $cached['title'] === null ? new \WP_REST_Response(null, 204) : new \WP_REST_Response($cached);
-    $response->header('X-A7-Metadata-Source', $origin);
+    $response = $cached['title'] === null ? new \WP_REST_Response(null, 204) : new \WP_REST_Response(['title' => $cached['title']]);
+    $response->header('X-A7-Metadata-Source', $source['origin']);
+    if ($cached['title'] === null) $response->header('Retry-After', (string) max(1, $cached['retryAt'] - time()));
     return $response;
 }
