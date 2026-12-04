@@ -25,7 +25,7 @@ function public_ip(string $ip): bool {
 }
 
 function private_dir(bool $prepare = false): ?string {
-    $root = realpath(($_SERVER['DOCUMENT_ROOT'] ?? '') ?: frontend_dir());
+    $root = realpath(frontend_dir());
     $content = realpath(WP_CONTENT_DIR);
     if (!$root || !$content || realpath($root . '/app/wp-content') !== $content) return null;
 

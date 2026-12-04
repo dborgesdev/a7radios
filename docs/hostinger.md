@@ -1,5 +1,17 @@
 # Homologação na Hostinger
 
+## Atualização incremental 2.5.1
+
+O ZIP incremental traz as instruções de instalação e rollback em `ATUALIZACAO.md`. Confira o pacote no `release.json` distribuído junto dele. O `pnpm release` compara a atualização com os ZIPs definitivos da 2.5.0. Em worktree isolado, a variável `A7_RELEASE_BASE_DIR` pode apontar para a pasta que contém esses ZIPs.
+
+A versão 2.5.0 foi publicada na Hostinger. Nessa instalação, o WP-CLI apontou `DOCUMENT_ROOT` para `public_html/app`. A migração foi concluída com um ajuste temporário dessa variável e gerou cerca de 11 MB em WebP nas seis dimensões. A versão 2.5.1 compartilha a resolução da raiz entre o frontend e os dois armazenamentos de mídia. `A7R_FRONTEND_DIR` tem prioridade. Na ausência da constante, um document root igual ao diretório do WordPress ou vazio usa o diretório pai de `/app`. As verificações de vínculo com `wp-content`, regras Apache e proteção contra links simbólicos continuam obrigatórias.
+
+1. Faça backup do banco, da configuração, dos dois diretórios de mídia, do plugin, das regras Apache e dos arquivos do frontend. Preserve `A7R_FRONTEND_DIR` com o caminho absoluto da raiz do site que contém `app/`, `A7R_STATIC_MEDIA` e eventuais exceções SHOUTcast.
+2. Após autorização de publicação, envie primeiro os assets com hash da 2.5.1. Atualize o plugin e depois publique o `index.html` e o manifesto Vite da mesma versão. Preserve os assets antigos para rollback. As regras de mídia da 2.5.0 continuam válidas.
+3. Execute `wp --path="/caminho/real/public_html/app" a7-radios migrate-images` normalmente. A verificação reaproveita os WebP já completos e gera somente as variantes ausentes. Confirme um logo existente, a aprovação e substituição de um logo novo e a revogação da versão anterior. Confira também o acesso às revisões protegidas.
+4. Em uma página da rádio, inicie a reprodução e confira o endpoint de metadados no navegador. Valide ao menos uma rádio do `s02` que antes não tinha origem, a porta 7038 do `s04`, um stream Zeno e uma rádio sem estatísticas. Registre o resultado do PHP web separadamente do teste do terminal. O áudio deve seguir disponível quando não houver faixa.
+5. Em rollback para 2.5.0, restaure o plugin, o index e o manifesto correspondentes e mantenha os backups, o banco e os diretórios de mídia. Os formatos e URLs dos logos são compatíveis entre as duas versões. Se precisar reconverter uma imagem ausente com a 2.5.0, o WP-CLI ainda poderá exigir o ajuste temporário de `DOCUMENT_ROOT`.
+
 ## Diagnóstico dos HTTP 500
 
 Na revisão anterior, o catálogo e o SEO entregavam URLs REST para os logos. O wp-admin gerava uma URL com nonce em `admin-post.php` por miniatura, mesmo para logos já aprovados. O painel do proprietário buscava cada imagem em paralelo após renderizar a lista. Cada logo podia iniciar PHP, carregar WordPress e consultar novamente a rádio. O HTML administrativo já usava `loading="lazy"`. Esse padrão explica o aumento de trabalho sob concorrência, mas identificar o erro que causou os HTTP 500 requer os registros da conta afetada.
@@ -68,9 +80,17 @@ Capture quantidade de chamadas ao PHP, tempo da navegação, bytes, status e cac
 
 ## Metadados
 
-O catálogo consultado continha `s04.svrdedicado.org:7038/stream`. Sua rota `/stats?json=1` retornou 200 com `songtitle`. As rotas conhecidas nas portas 8090, 7138 e 27374 também retornaram 200. Nenhuma das quatro amostras incluiu `Access-Control-Allow-Origin` para o portal. A saída do PHP da Hostinger permanece por validar. A Hostinger documenta portas de saída abertas, salvo 0 e 25. [Conectividade na Hostinger](https://www.hostinger.com/support/which-web-standards-and-connectivity-features-are-supported-at-hostinger/)
+Na 2.5.1, o backend infere o endpoint público `/stats?json=1` de URLs HTTPS de rádios aprovadas nos formatos `/stream`, `/stream/<SID>`, `/;`, `/;stream.mp3` e raiz com porta explícita não padrão. Um `?sid=<número>` válido é aceito. Caminhos diferentes podem ser cobertos por uma exceção exata em `A7R_SHOUTCAST_ORIGINS`. O cache e o lock identificam a origem e o SID juntos. Há cache de 30 segundos para faixa presente, 120 segundos para indisponibilidade transitória e 15 minutos para respostas incompatíveis. O player respeita o prazo de uma resposta vazia e suspende consultas fora da reprodução ou com a aba oculta.
 
-Zeno continua direto pelo navegador. O PHP consulta somente estatísticas SHOUTcast das origens mapeadas, com HTTPS, resolução IPv4 pública fixada, verificação TLS, sem redirects ou proxy, limite de bytes e timeout. Um operador pode adicionar pares exatos de URL de stream e origem HTTPS de estatísticas no array `A7R_SHOUTCAST_ORIGINS` no `wp-config.php`, inclusive com portas diferentes. Verifique o endpoint `/stats?json=1` e a autorização do provedor antes de cadastrar cada par. O navegador consulta metadados só após reprodução efetiva com a aba visível. Há cache compartilhado de 30 segundos para faixas e 120 segundos para ausência, lock sem fila para buscas concorrentes e backoff de até 120 segundos no player.
+A requisição do navegador envia somente o ID da rádio. O PHP usa o snapshot aprovado, limita o destino ao endpoint de estatísticas derivado, bloqueia portas administrativas comuns e exige IPv4 público na resolução DNS. A conexão usa os endereços verificados, com TLS, sem proxy ou redirecionamento, e corpo de até 8 KiB. O player continua usando Zeno diretamente. O fluxo SHOUTcast permanece no backend para as origens verificadas sem CORS.
+
+Na leitura do catálogo publicado, os streams `s02.svrdedicado.org` nas portas 7102, 7522, 7526 e 7866 retornaram `metadataOrigin` vazio. A consulta externa a `/stats?json=1` retornou 200 e `songtitle` nas quatro portas, todas sem cabeçalho CORS. A Hostinger também confirmou 200 e `songtitle` no terminal e no PHP CLI para `s04.svrdedicado.org:7038`. A saída pelo PHP web da Hostinger permanece pendente de verificação.
+
+Em teste local da 2.5.1, o próprio cliente PHP obteve títulos nas quatro portas do `s02` e manteve TLS ativo. O Edge confirmou que a consulta direta ao `s02:7866` não estava acessível à origem do portal. No preview descartável, o áudio de teste continuou após uma resposta 204 de metadados, sem consulta antes de `playing`.
+
+Na validação da 2.5.0, as portas 7038, 8090, 7138 e 27374 também responderam 200 sem cabeçalho CORS para o portal. A Hostinger documenta portas de saída abertas, salvo 0 e 25. [Conectividade na Hostinger](https://www.hostinger.com/support/which-web-standards-and-connectivity-features-are-supported-at-hostinger/)
+
+Para uma exceção, o operador pode informar um par de URL exata do stream e origem HTTPS dos dados no array `A7R_SHOUTCAST_ORIGINS` no `wp-config.php`, inclusive com porta diferente. Verifique o endpoint de estatísticas e a autorização do provedor antes de cadastrar o par. [Documentação do SHOUTcast sobre estatísticas e SID](https://sc-mirror.shoutca.st/docs/DNAS_Server_JSON_Responses.html)
 
 O cURL do PHP local com OpenSSL recebeu erro 60 nas quatro portas sem as autoridades certificadoras da máquina. Com o conjunto de confiança do Windows fornecido ao PHP local, as quatro consultas responderam 200 com faixa e verificação TLS ativa. Na Hostinger, compare o conjunto de confiança do PHP web e do CLI se ocorrer o mesmo erro. O teste local de CA não altera o ambiente remoto.
 

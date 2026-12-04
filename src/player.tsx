@@ -48,7 +48,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const audio = useRef<HTMLAudioElement>(null);
   const generation = useRef(0);
   const selected = useRef<Radio>(undefined);
-  const lastPoll = useRef(new Map<string, number>());
+  const nextPoll = useRef(new Map<string, number>());
   const [radio, setRadio] = useState<Radio>();
   const [status, setStatus] = useState<Playback>("paused");
   const [clock, setClock] = useState(idleClock);
@@ -182,7 +182,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           });
           const stopRemote = listenToRemoteMetadata(
             current,
-            lastPoll.current,
+            nextPoll.current,
             (value) => {
               remote = value;
               publish();

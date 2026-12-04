@@ -7,9 +7,9 @@ const pollInterval = 30_000
 function metadataSource(radio: Radio) {
   try {
     const stream = new URL(radio.streamUrl)
-    if (stream.protocol !== 'https:' || stream.username || stream.password || stream.search || stream.hash) return
+    if (stream.protocol !== 'https:' || stream.username || stream.password || stream.hash) return
     const mount = /^\/([a-zA-Z0-9]{1,64})$/.exec(stream.pathname)?.[1]
-    if (stream.origin === 'https://stream.zeno.fm' && mount) {
+    if (stream.origin === 'https://stream.zeno.fm' && mount && !stream.search) {
       return { events: 'https://api.zeno.fm/mounts/metadata/subscribe/' + mount }
     }
     if (radio.metadataOrigin) return { shoutcast: radio.metadataOrigin }
@@ -26,7 +26,7 @@ function normalizeTitle(value: unknown): NowPlaying | undefined {
 
 export function listenToRemoteMetadata(
   radio: Radio,
-  lastPoll: Map<string, number>,
+  nextPoll: Map<string, number>,
   update: (value?: NowPlaying) => void,
 ) {
   const source = demo ? undefined : metadataSource(radio)
@@ -60,25 +60,29 @@ export function listenToRemoteMetadata(
       let request: AbortController | undefined
       let timer: number
       let interval = pollInterval
-      const streamOrigin = origin
+      const key = radio.id + ':' + radio.streamUrl
       function schedule() {
-        const last = lastPoll.get(streamOrigin)
-        const delay = last === undefined ? 0 : Math.max(0, last + interval - performance.now())
+        const delay = Math.max(0, (nextPoll.get(key) ?? 0) - performance.now())
         timer = window.setTimeout(poll, delay)
       }
       async function poll() {
         if (!active || document.hidden) return
-        lastPoll.set(streamOrigin, performance.now())
+        nextPoll.set(key, performance.now() + interval)
         const controller = new AbortController()
         request = controller
         const timeout = window.setTimeout(() => controller.abort(), 5000)
         let next: NowPlaying | undefined
+        let retryAfter = 0
         try {
           const response = await fetch('/app/wp-json/a7-radios/v1/radios/' + radio.id + '/metadata', { signal: controller.signal })
-          if (response.ok && response.status !== 204 && response.headers.get('X-A7-Metadata-Source') === streamOrigin) {
+          const matchesSource = response.headers.get('X-A7-Metadata-Source') === origin
+          if (response.ok && response.status !== 204 && matchesSource) {
             next = normalizeTitle((await response.json())?.title)
           }
-          if (response.status === 404) {
+          if (response.status === 204 && matchesSource) {
+            retryAfter = Math.min(900, Math.max(0, Number(response.headers.get('Retry-After')) || 0)) * 1000
+          }
+          if (response.status === 404 || (response.status === 204 && !matchesSource)) {
             if (active) update(undefined)
             return
           }
@@ -86,7 +90,7 @@ export function listenToRemoteMetadata(
         finally { window.clearTimeout(timeout); request = undefined }
         if (!active) return
         interval = next ? pollInterval : Math.min(interval * 2, 120_000)
-        lastPoll.set(streamOrigin, performance.now())
+        nextPoll.set(key, performance.now() + Math.max(interval, retryAfter))
         update(next)
         schedule()
       }

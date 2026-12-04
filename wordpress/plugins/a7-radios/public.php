@@ -8,8 +8,10 @@ function radio_url(string $slug): string {
 
 function frontend_dir(): string {
     if (defined('A7R_FRONTEND_DIR')) return rtrim(A7R_FRONTEND_DIR, '/\\');
-    $root = $_SERVER['DOCUMENT_ROOT'] ?? '';
-    return rtrim($root ?: dirname(rtrim(ABSPATH, '/\\')), '/\\');
+    $wordpress = rtrim(ABSPATH, '/\\');
+    $root = rtrim($_SERVER['DOCUMENT_ROOT'] ?? '', '/\\');
+    // WP-CLI can report the WordPress directory as the document root.
+    return $root === '' || realpath($root) === realpath($wordpress) ? dirname($wordpress) : $root;
 }
 
 function render_route(): void {
