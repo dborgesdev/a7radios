@@ -8,7 +8,7 @@
 add_action('template_redirect', 'smart_local_redirecionar_para_frontend');
 function smart_local_redirecionar_para_frontend() {
     // Se não for a tela de login, o painel admin, ou chamadas de API, joga para o front-end
-    if (!is_admin() && !$file && !defined('REST_REQUEST')) {
+    if (!is_admin() && !wp_doing_ajax() && !(defined('REST_REQUEST') && REST_REQUEST)) {
         $slug = get_post_field('post_name', get_post());
         $post_type = get_post_type();
         

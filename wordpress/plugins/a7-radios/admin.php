@@ -89,27 +89,42 @@ function review_value(array $row, string $field, mixed $value, bool $thumb = fal
         return;
     }
     if ($field === 'asset' && $value) {
-        $link = add_query_arg(['action' => 'a7r_review_image', 'id' => $row['id'], 'asset' => $value], admin_url('admin-post.php'));
-        $link = wp_nonce_url($link, 'a7r_review_image_' . $row['id']);
-        echo '<img src="' . esc_url($link) . ($thumb ? '" width="52" height="52" loading="lazy" alt="">' : '" width="96" height="96" alt="Imagem para revisão">');
+        $size = $thumb ? 52 : 96;
+        $srcset = '';
+        if ($value === published_asset($row)) {
+            $link = public_media_url((int) $row['id'], $value, $thumb ? 64 : 128);
+            $srcset = media_srcset(public_media_variants((int) $row['id'], $value), $thumb ? [64, 128] : [128, 256]);
+        } else {
+            $link = add_query_arg(['action' => 'a7r_review_image', 'id' => $row['id'], 'asset' => $value, 'thumb' => $thumb ? '1' : false], admin_url('admin-post.php'));
+            $link = wp_nonce_url($link, 'a7r_review_image_' . $row['id']);
+        }
+        echo '<img src="' . esc_url($link) . '" width="' . $size . '" height="' . $size . '"'
+            . ($thumb ? ' loading="lazy" alt=""' : ' alt="Imagem para revisão"')
+            . ($srcset ? ' srcset="' . esc_attr($srcset) . '" sizes="' . $size . 'px"' : '') . '>';
     } else {
         echo nl2br(esc_html($field === 'category' ? ($value['name'] ?? '—') : ($value ?: '—')));
     }
 }
 
 function review_image(): void {
+    global $wpdb;
     require_moderator();
+    no_store();
     $id = isset($_GET['id']) && is_scalar($_GET['id']) ? absint($_GET['id']) : 0;
     check_admin_referer('a7r_review_image_' . $id);
     $row = row_by_id($id);
+    if ($wpdb->last_error) {
+        $error = image_backend_unavailable('admin radio lookup failed');
+        wp_die(esc_html($error->get_error_message()), '', ['response' => 503]);
+    }
     $asset = $_GET['asset'] ?? '';
     if (!$row || !is_string($asset) || !preg_match('/^[a-f0-9]{48}$/D', $asset)) wp_die('Imagem indisponível.', '', ['response' => 404]);
     $data = state($row);
     if ($asset !== ($data['published']['asset'] ?? '') && $asset !== $data['revision']['fields']['asset']) {
         wp_die('Imagem indisponível.', '', ['response' => 404]);
     }
-    image_output($asset, false);
-    wp_die('Imagem indisponível.', '', ['response' => 404]);
+    $error = image_output($asset, false, ($_GET['thumb'] ?? '') === '1');
+    wp_die(esc_html($error->get_error_message()), '', ['response' => $error->get_error_data()['status']]);
 }
 
 function decide_action(): void {

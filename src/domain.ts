@@ -1,17 +1,25 @@
 export type Category = { id: number; slug: string; name: string; count?: number }
+type ImageWidth = 64 | 128 | 192 | 256 | 384 | 512
+
+export function imageSrcSet(variants: Radio['image']['variants'], widths: ImageWidth[]): string | undefined {
+  return widths.flatMap(width => variants?.[width] ? [`${variants[width]} ${width}w`] : []).join(', ') || undefined
+}
+
 export type RadioFields = {
   name: string; categoryId: number; country: string; region: string; city?: string; description: string
   streamUrl: string; websiteUrl: string; appDownloadUrl: string; appLinkMode?: 'single' | 'platforms'; androidAppUrl?: string; iphoneAppUrl?: string
 }
 export type Radio = Omit<RadioFields, 'categoryId'> & {
+  metadataOrigin?: string | null
   id: number; slug: string; category: Category; approvedUpdatedAt: string; visitCount?: number
-  image: { url: string; width: number; height: number; alt: string }
+  image: { url: string; width: number; height: number; alt: string; variants?: Partial<Record<ImageWidth, string>> | null }
 }
 export type Status = 'pending' | 'approved' | 'rejected' | 'archived'
 export type OwnRadio = {
   id: number; slug: string; status: Status; revisionStatus: 'pending' | 'approved' | 'rejected';
   removalStatus?: 'pending' | 'approved' | 'rejected' | null; categorySuggestion?: { id: string; name: string } | null;
-  version: number; revisionId: number; submittedAt: string; reason: string; categoryName: string; imagePath?: string; draft: RadioFields;
+  version: number; revisionId: number; submittedAt: string; reason: string; categoryName: string;
+  imagePath?: string | null; imagePublicUrl?: string | null; imagePublicSrcSet?: string; draft: RadioFields;
   history: { id: number; status: Status; decidedAt: string; reason: string }[]
 }
 export type Session = {

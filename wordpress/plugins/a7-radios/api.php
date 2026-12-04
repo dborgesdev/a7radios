@@ -144,11 +144,12 @@ function catalog(\WP_REST_Request $request): array {
             static fn($slug) => preg_match('/^[a-z0-9-]{1,180}$/D', $slug)));
         $where .= $slugs ? $wpdb->prepare(' AND slug IN (' . implode(',', array_fill(0, count($slugs), '%s')) . ')', ...$slugs) : ' AND 1 = 0';
     }
-    $total = (int) $wpdb->get_var("SELECT COUNT(*) FROM $table WHERE $where");
     $rows = $wpdb->get_results($wpdb->prepare(
         "SELECT * FROM $table WHERE $where ORDER BY {$relevance}approved_at DESC, id DESC LIMIT %d OFFSET %d",
         $limit, ($page - 1) * $limit
     ), ARRAY_A);
+    $total = $page === 1 && count($rows) < $limit ? count($rows)
+        : (int) $wpdb->get_var("SELECT COUNT(*) FROM $table WHERE $where");
     return ['items' => array_map(__NAMESPACE__ . '\public_radio', $rows), 'page' => $page,
         'perPage' => $limit, 'total' => $total, 'totalPages' => (int) ceil($total / $limit)];
 }
@@ -189,10 +190,17 @@ function visit(\WP_REST_Request $request): \WP_REST_Response|\WP_Error {
     return $response;
 }
 
-function public_image(\WP_REST_Request $request): \WP_Error {
+function public_image(\WP_REST_Request $request): \WP_REST_Response|\WP_Error {
+    global $wpdb;
     $params = $request->get_url_params();
     $row = row_by_id((int) $params['id']);
+    if ($wpdb->last_error) return image_backend_unavailable('public radio lookup failed');
     if (!$row || $row['status'] !== 'approved' || state($row)['published']['asset'] !== $params['asset']) return err('Imagem indisponível.', 404);
+    if (static_media_enabled()) {
+        $response = new \WP_REST_Response(null, 302);
+        $response->header('Location', public_media_url((int) $row['id'], $params['asset']));
+        return $response;
+    }
     return image_output($params['asset'], true);
 }
 
@@ -318,10 +326,12 @@ function validate_fields(\WP_REST_Request $request, ?array $suggestion = null): 
 }
 
 function owner_image(\WP_REST_Request $request): \WP_Error {
+    global $wpdb;
     $params = $request->get_url_params();
     $row = owner_row((int) $params['id']);
+    if ($wpdb->last_error) return image_backend_unavailable('owner radio lookup failed');
     if (is_wp_error($row)) return $row;
     $asset = state($row)['revision']['fields']['asset'] ?? '';
     if (!$asset || !hash_equals($asset, $params['asset'])) return err('Imagem indisponível.', 404);
-    return image_output($asset, false);
+    return image_output($asset, false, ($request->get_query_params()['thumb'] ?? '') === '1');
 }

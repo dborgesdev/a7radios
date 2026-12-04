@@ -1,5 +1,7 @@
 # A7 Rádios — deploy e rollback HostGator
 
+Para a migração em andamento, siga o [guia de homologação na Hostinger](hostinger.md). As instruções abaixo registram o procedimento do ambiente anterior.
+
 **Não executar deploy sem aprovação.** Este arquivo é plano de implantação, não relato de ambiente testado. Inspiração: configuração observada no repositório Realmeidakits (`public/.htaccess`, documentação de autenticação/HostGator); não copiar diretamente regras específicas de pedidos/corridas.
 
 ## Ambiente confirmado
