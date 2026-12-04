@@ -5,22 +5,25 @@ defined('ABSPATH') || exit;
 function shoutcast_origin(string $stream): ?string {
     if (!external_url($stream)) return null;
     $parts = wp_parse_url($stream);
-    $host = strtolower($parts['host']);
-    $ports = [
-        's04.svrdedicado.org' => 8090,
-        'live9.livemus.com.br' => 27374,
-        'stm1.painelaudiocast.com.br' => 7138,
+    if (isset($parts['query']) || isset($parts['fragment'])) return null;
+    $origins = [
+        'https://s04.svrdedicado.org:7038/stream' => 'https://s04.svrdedicado.org:7038',
+        'https://s04.svrdedicado.org:8090/stream' => 'https://s04.svrdedicado.org:8090',
+        'https://live9.livemus.com.br:27374/stream' => 'https://live9.livemus.com.br:27374',
+        'https://stm1.painelaudiocast.com.br:7138/stream' => 'https://stm1.painelaudiocast.com.br:7138',
     ];
-    $port = $parts['port'] ?? 443;
-    if (($ports[$host] ?? null) !== $port || ($parts['path'] ?? '') !== '/stream'
-        || isset($parts['query']) || isset($parts['fragment'])) return null;
-    return "https://$host:$port";
+    $configured = defined('A7R_SHOUTCAST_ORIGINS') && is_array(A7R_SHOUTCAST_ORIGINS) ? A7R_SHOUTCAST_ORIGINS : [];
+    $key = 'https://' . strtolower($parts['host']) . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '');
+    $origin = ($configured + $origins)[$key] ?? null;
+    if (!is_string($origin) || !external_url($origin)
+        || !preg_match('~^https://[a-z][a-z0-9.-]+(?::[0-9]{1,5})?$~D', $origin)) return null;
+    return $origin;
 }
 
 function fetch_shoutcast_title(string $origin): ?string {
     if (!function_exists('curl_init')) return null;
     $host = wp_parse_url($origin, PHP_URL_HOST);
-    $port = wp_parse_url($origin, PHP_URL_PORT);
+    $port = wp_parse_url($origin, PHP_URL_PORT) ?: 443;
     $addresses = @gethostbynamel($host);
     if (!$addresses || array_filter($addresses, static fn($ip) => !public_ip($ip))) return null;
 
@@ -80,7 +83,7 @@ function radio_metadata(\WP_REST_Request $request): \WP_REST_Response|\WP_Error 
             $cached = get_transient($key);
             if ($cached === false) {
                 $cached = ['title' => fetch_shoutcast_title($origin)];
-                set_transient($key, $cached, 30);
+                set_transient($key, $cached, $cached['title'] === null ? 120 : 30);
             }
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));

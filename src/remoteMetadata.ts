@@ -2,22 +2,17 @@ import { demo } from './api'
 import type { Radio } from './domain'
 import type { NowPlaying } from './metadata'
 
-const shoutcastOrigins = new Set([
-  'https://s04.svrdedicado.org:8090',
-  'https://live9.livemus.com.br:27374',
-  'https://stm1.painelaudiocast.com.br:7138',
-])
 const pollInterval = 30_000
 
-function metadataSource(streamUrl: string) {
+function metadataSource(radio: Radio) {
   try {
-    const stream = new URL(streamUrl)
+    const stream = new URL(radio.streamUrl)
     if (stream.protocol !== 'https:' || stream.username || stream.password || stream.search || stream.hash) return
     const mount = /^\/([a-zA-Z0-9]{1,64})$/.exec(stream.pathname)?.[1]
     if (stream.origin === 'https://stream.zeno.fm' && mount) {
       return { events: 'https://api.zeno.fm/mounts/metadata/subscribe/' + mount }
     }
-    if (stream.pathname === '/stream' && shoutcastOrigins.has(stream.origin)) return { shoutcast: stream.origin }
+    if (radio.metadataOrigin) return { shoutcast: radio.metadataOrigin }
   } catch { /* Streams without a recognized metadata source use the native fallback. */ }
 }
 
@@ -34,7 +29,7 @@ export function listenToRemoteMetadata(
   lastPoll: Map<string, number>,
   update: (value?: NowPlaying) => void,
 ) {
-  const source = demo ? undefined : metadataSource(radio.streamUrl)
+  const source = demo ? undefined : metadataSource(radio)
   if (!source) return () => undefined
   const { events: eventsUrl, shoutcast: origin } = source
 
@@ -64,10 +59,11 @@ export function listenToRemoteMetadata(
       let active = true
       let request: AbortController | undefined
       let timer: number
+      let interval = pollInterval
       const streamOrigin = origin
       function schedule() {
         const last = lastPoll.get(streamOrigin)
-        const delay = last === undefined ? 0 : Math.max(0, last + pollInterval - performance.now())
+        const delay = last === undefined ? 0 : Math.max(0, last + interval - performance.now())
         timer = window.setTimeout(poll, delay)
       }
       async function poll() {
@@ -89,6 +85,7 @@ export function listenToRemoteMetadata(
         } catch { /* Playback continues using the station identity or native cues. */ }
         finally { window.clearTimeout(timeout); request = undefined }
         if (!active) return
+        interval = next ? pollInterval : Math.min(interval * 2, 120_000)
         lastPoll.set(streamOrigin, performance.now())
         update(next)
         schedule()

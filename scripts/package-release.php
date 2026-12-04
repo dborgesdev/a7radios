@@ -48,7 +48,7 @@ try {
 
     $wordpress = "a7-radios-wordpress-$version.zip";
     $frontend = "a7-radios-frontend-$version.zip";
-    $hostgator = "a7-radios-hostgator-$version.zip";
+    $hostinger = "a7-radios-hostinger-$version.zip";
     $prefix = 'wordpress/plugins/';
     $files = [];
     foreach ($input['pluginFiles'] as $file) {
@@ -78,20 +78,22 @@ try {
     archive("$output/$frontend", $files);
 
     $instructions = "A7 Rádios On-Line $version\nCommit: {$manifest['commit']}\n\n"
-        . "Preserve a configuração, o banco, as mídias e as regras Apache existentes.\n"
-        . "Faça backup. Envie primeiro os assets com hash, depois atualize o plugin e publique\n"
-        . "o index.html e .vite/manifest.json do mesmo frontend. Guarde os assets anteriores para rollback.\n";
+        . "Siga a ordem de instalação, migração e rollback em HOSTINGER.md.\n"
+        . "Mescle as regras de htaccess-raiz.txt na raiz. Preserve /app/.htaccess.\n"
+        . "Use os dois pacotes internos da mesma versão. Confira release.json distribuído com este ZIP.\n";
     if (file_put_contents("$staging/ATUALIZACAO.txt", $instructions) === false) {
         throw new RuntimeException('Falha ao gravar instruções.');
     }
-    archive("$output/$hostgator", [
+    archive("$output/$hostinger", [
         $wordpress => "$output/$wordpress",
         $frontend => "$output/$frontend",
         'ATUALIZACAO.txt' => "$staging/ATUALIZACAO.txt",
+        'HOSTINGER.md' => 'docs/hostinger.md',
+        'htaccess-raiz.txt' => 'dist/.htaccess',
     ]);
 
     $manifest['sha256'] = [];
-    foreach ([$wordpress, $frontend, $hostgator] as $name) {
+    foreach ([$wordpress, $frontend, $hostinger] as $name) {
         $manifest['sha256'][$name] = hash_file('sha256', "$output/$name");
     }
     if (file_put_contents("$output/release.json", json_encode(

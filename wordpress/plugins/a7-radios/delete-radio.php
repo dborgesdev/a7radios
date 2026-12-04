@@ -9,8 +9,25 @@ function can_delete_radio(): bool {
 }
 
 function delete_radio(int $id, int $sequence): true|\WP_Error {
-    global $wpdb;
     if (!can_delete_radio()) return err('Sem permissão para excluir rádios.', 403);
+    if (!static_media_enabled()) return delete_radio_record($id, $sequence);
+
+    $result = with_public_media_lock($id, static function () use ($id, $sequence) {
+        $current = row_by_id($id);
+        if (!$current || (int) $current['sequence'] !== $sequence) return err('A rádio mudou ou já foi excluída.', 409);
+        $directory = public_media_dir();
+        if (!$directory || !revoke_public_media($directory, $id)) return err('Não foi possível revogar a imagem pública.', 503);
+        $result = delete_radio_record($id, $sequence);
+        if (is_wp_error($result) && !publish_media_copy($directory, $id, published_asset(row_by_id($id)))) {
+            error_log("A7 Radios: static image restoration pending for radio $id");
+        }
+        return $result;
+    });
+    return $result === false ? err('A imagem está sendo atualizada. Tente novamente.', 409) : $result;
+}
+
+function delete_radio_record(int $id, int $sequence): true|\WP_Error {
+    global $wpdb;
     $table = table();
     // The catalog and linked option records must roll back together.
     $options = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($wpdb->options)));
@@ -38,7 +55,8 @@ function delete_radio(int $id, int $sequence): true|\WP_Error {
     }
 
     $assets = [];
-    array_walk_recursive(state($row), static function ($value, $key) use (&$assets) {
+    $data = state($row);
+    array_walk_recursive($data, static function ($value, $key) use (&$assets) {
         if ($key === 'asset' && is_string($value) && preg_match('/^[a-f0-9]{48}$/D', $value)) $assets[$value] = true;
     });
     foreach (array_keys($assets) as $asset) {

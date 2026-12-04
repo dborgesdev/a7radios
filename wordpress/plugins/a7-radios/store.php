@@ -132,10 +132,12 @@ function public_radio(array $row): array {
         'id' => (int) $row['id'],
         'slug' => $row['slug'],
         'image' => [
-            'url' => origin() . '/app/wp-json/a7-radios/v1/images/' . $row['id'] . '/' . $asset,
+            'url' => public_media_url((int) $row['id'], $asset),
+            'variants' => public_media_variants((int) $row['id'], $asset) ?: null,
             'width' => 512, 'height' => 512, 'alt' => 'Logo de ' . $fields['name'],
         ],
         'approvedUpdatedAt' => published_time($row['updated_at']),
+        'metadataOrigin' => shoutcast_origin($fields['streamUrl']),
         'visitCount' => (int) $row['visits'],
     ];
 }
@@ -152,11 +154,14 @@ function own_radio(array $row): array {
     $revision = $data['revision'];
     $draft = $revision['fields'];
     $asset = $draft['asset'];
+    $public_image = $asset === published_asset($row) ? public_media_url((int) $row['id'], $asset, 128) : null;
     unset($draft['asset'], $draft['category']);
     return [
         'id' => (int) $row['id'], 'slug' => $row['slug'], 'status' => $row['status'],
         'version' => (int) $row['version'], 'revisionId' => $revision['id'],
-        'imagePath' => '/app/wp-json/a7-radios/v1/me/radios/' . $row['id'] . '/image/' . $asset,
+        'imagePublicUrl' => $public_image,
+        'imagePublicSrcSet' => $public_image ? media_srcset(public_media_variants((int) $row['id'], $asset), [64, 128, 192, 256]) : '',
+        'imagePath' => $public_image ? null : '/app/wp-json/a7-radios/v1/me/radios/' . $row['id'] . '/image/' . $asset . '?thumb=1',
         'revisionStatus' => $revision['status'], 'submittedAt' => $revision['submittedAt'],
         'categorySuggestion' => $revision['categorySuggestion'] ?? null,
         'reason' => $revision['reason'] ?? '', 'categoryName' => $revision['fields']['category']['name'], 'draft' => radio_app_fields($draft) + $draft,
@@ -188,6 +193,27 @@ function submission_row(int $owner, string $key): ?array {
 }
 
 function change_radio(array $row, array $data, array $columns): bool {
+    $save = static fn() => save_radio_state($row, $data, $columns);
+    if (!static_media_enabled()) return $save();
+
+    $id = (int) $row['id'];
+    $next = ($columns['status'] ?? $row['status']) === 'approved' ? ($data['published']['asset'] ?? null) : null;
+    if (published_asset($row) === $next) return $save();
+
+    return with_public_media_lock($id, static function () use ($id, $row, $save) {
+        $current = row_by_id($id);
+        if (!$current || $current['sequence'] !== $row['sequence']) return false;
+        $directory = public_media_dir();
+        if (!$directory || !revoke_public_media($directory, $id)) return false;
+        $saved = $save();
+        if (!publish_media_copy($directory, $id, published_asset(row_by_id($id)))) {
+            error_log("A7 Radios: static image publication pending for radio $id");
+        }
+        return $saved;
+    });
+}
+
+function save_radio_state(array $row, array $data, array $columns): bool {
     global $wpdb;
     // The state and all indexed projections are changed atomically. Visits have their own column.
     return 1 === $wpdb->update(table(), $columns + [

@@ -113,7 +113,9 @@ function moderation_page(): void {
             <?php if (!$rows): ?><tr><td colspan="7">Nenhuma rádio neste filtro.</td></tr><?php endif; ?>
             </tbody></table></div>
         </form>
-        <p><?= wp_kses_post(paginate_links(['total' => max(1, $total_pages), 'current' => $page])) ?></p>
+        <?php if ($total_pages > 1): ?>
+            <p><?= wp_kses_post(paginate_links(['total' => $total_pages, 'current' => $page]) ?? '') ?></p>
+        <?php endif; ?>
     <?php endif; ?></div>
     <?php
 }

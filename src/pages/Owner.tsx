@@ -57,7 +57,9 @@ function OwnerRadios() {
     {result.error && <p role="alert">{result.error}</p>}
     {result.data?.length ? <ul className="owner-list">{result.data.map(radio => <li key={radio.id}>
       <div className="owner-radio">
-        {radio.imagePath && value?.nonce && <OwnerRadioImage key={radio.imagePath} path={radio.imagePath} nonce={value.nonce} />}
+        {radio.imagePublicUrl
+          ? <img src={radio.imagePublicUrl} srcSet={radio.imagePublicSrcSet || undefined} sizes="72px" width="72" height="72" loading="lazy" alt="" />
+          : radio.imagePath && value?.nonce && <OwnerRadioImage key={radio.imagePath} path={radio.imagePath} nonce={value.nonce} />}
         <div><h3>{radio.draft.name}</h3><p>{radio.categoryName} · {locationLabel(radio.draft)} <span className={'status-chip '+radio.status}>{statusLabel[radio.status]}</span>
         {radio.status === 'approved' && radio.revisionStatus === 'pending' && ' · Alteração em análise'}</p>
         {radio.submittedAt && <p className="muted">Enviada em {new Date(radio.submittedAt).toLocaleDateString('pt-BR')}</p>}

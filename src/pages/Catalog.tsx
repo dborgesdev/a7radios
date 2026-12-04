@@ -38,7 +38,7 @@ export function Catalog() {
 
   return <>
     <PageHero title="Rádios" eyebrow="Catálogo" variant="catalog" description="Encontre sua próxima estação por nome, categoria ou cidade.">
-      <form className="catalog-filters filters" role="search" onSubmit={event => {
+      <form className="catalog-filters filters" role="search" aria-label="Busca e filtros do catálogo" onSubmit={event => {
         event.preventDefault()
         update('search', String(new FormData(event.currentTarget).get('search')).trim())
       }}>

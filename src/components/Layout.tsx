@@ -102,7 +102,7 @@ export function Layout() {
               <Heart size={17} /> Favoritos
             </Link>
           </nav>
-          <form className="header-search" role="search" onSubmit={search}>
+          <form className="header-search" role="search" aria-label="Busca do cabeçalho" onSubmit={search}>
             <Search size={16} />
             <input
               type="search"

@@ -26,7 +26,7 @@ export function Home() {
             <span>Ouça Rádios Online. Escolha uma rádio e ouça grátis!</span>
           </p>
         </div>
-        <form className="hero-search" role="search" onSubmit={event => {
+        <form className="hero-search" role="search" aria-label="Busca de rádios na página inicial" onSubmit={event => {
           event.preventDefault()
           const search = String(new FormData(event.currentTarget).get('search') ?? '').trim()
           navigate('/radios/' + (search ? '?' + new URLSearchParams({ search }) : ''))

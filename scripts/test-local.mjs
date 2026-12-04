@@ -8,6 +8,7 @@ assert.match(origin, /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/, 'Use a Word
 const { email, password, categoryId } = JSON.parse(await readFile('.local/local-admin.json', 'utf8'))
 const logo = new Blob([await readFile('public/a7-icon.png')], { type: 'image/png' })
 const rest = '/app/wp-json/a7-radios/v1'
+const staticMedia = process.env.A7_TEST_STATIC_MEDIA === '1'
 const ajax = '/app/wp-admin/admin-ajax.php?action=a7r_'
 const suffix = randomUUID().slice(0, 8)
 
@@ -215,11 +216,13 @@ async function moderationForm() {
 
 async function reviewImages() {
   const screen = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&radio=' + radio.id), 200)
-  return [...screen.matchAll(/<img src="([^"]+)" width="96" height="96" alt="Imagem para revisão">/g)].map(match => {
+  return [...screen.matchAll(/<img src="([^"]+)" width="96" height="96" alt="Imagem para revisão"[^>]*>/g)].map(match => {
     const url = new URL(match[1].replace(/&#0*38;|&amp;/g, '&'))
-    const asset = url.searchParams.get('asset')
+    const asset = url.searchParams.get('asset') ?? /[-/]([a-f0-9]{48})(?:\.png|-[0-9]+\.webp)?$/.exec(url.pathname)?.[1]
     assert.match(asset, /^[a-f0-9]{48}$/)
-    return { api: rest + '/images/' + radio.id + '/' + asset, disk: mediaRoute + asset + '.png', review: url.pathname + url.search }
+    const api = rest + '/images/' + radio.id + '/' + asset
+    const staticPath = '/a7-radio-images/' + radio.id + '-' + asset + '-512.webp'
+    return { api, publicPath: staticMedia ? staticPath : api, disk: mediaRoute + asset + '.png', review: url.pathname + url.search }
   })
 }
 
@@ -262,7 +265,8 @@ assert.match(sitemap.headers.get('x-robots-tag'), /noindex/)
 assert.ok((await verify(sitemap, 200)).includes(radio.slug))
 assert.doesNotMatch(await verify(await anon.request('/robots.txt'), 200), /^Sitemap:/im)
 const publicRadio = await json(await anon.request(rest + '/radios/' + radio.slug), 200)
-assert.equal(new URL(publicRadio.image.url).pathname, originalImage.api)
+assert.equal(new URL(publicRadio.image.url).pathname, originalImage.publicPath)
+assert.ok(html.includes(publicRadio.image.url))
 assert.equal(publicRadio.city, fields.city)
 const unsupportedMetadata = await anon.request(metadataPath + '?url=https://s04.svrdedicado.org:8090/stream')
 await verify(unsupportedMetadata, 204)
@@ -277,18 +281,48 @@ assert.equal(cssResponse.status, 200)
 assert.match(cssResponse.headers.get('content-type'), /text\/css/)
 assert.ok(html.includes(fields.city))
 assert.equal((await json(await anon.request(rest + '/radios?search=' + encodeURIComponent(fields.city)), 200)).total, 1)
-const ownImage = (await json(await ownerA.request(privatePath, { headers }), 200)).imagePath
-await verify(await ownerA.request(ownImage, { headers }), 200)
-await verify(await ownerB.request(ownImage, { headers: { 'X-WP-Nonce': ownerB.nonce } }), 404)
+const ownApproved = await json(await ownerA.request(privatePath, { headers }), 200)
+assert.equal(ownApproved.imagePublicUrl, publicRadio.image.variants?.[128] ?? publicRadio.image.url)
+assert.equal(ownApproved.imagePath, null)
+const adminList = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=all&s=' + radio.id), 200)
+assert.ok(adminList.includes('src="' + (publicRadio.image.variants?.[64] ?? publicRadio.image.url) + '" width="52" height="52" loading="lazy"'))
 await verify(await anon.request(originalImage.disk, { method: 'HEAD' }), 403)
 await verify(await anon.request(rest + '/radios/inexistente-a7-test?slug=' + radio.slug), 404)
 const image = await anon.request(new URL(publicRadio.image.url).pathname)
 assert.equal(image.status, 200)
-assert.match(image.headers.get('content-type'), /image\/png/)
-const png = Buffer.from(await image.arrayBuffer())
-assert.equal(png.toString('ascii', 12, 16), 'IHDR')
-assert.equal(png.readUInt32BE(16), 512)
-assert.equal(png.readUInt32BE(20), 512)
+assert.match(image.headers.get('content-type'), staticMedia ? /image\/webp/ : /image\/png/)
+if (staticMedia) {
+  const redirect = await anon.request(originalImage.api)
+  assert.equal(redirect.status, 302)
+  assert.equal(redirect.headers.get('location'), publicRadio.image.url)
+  assert.match(image.headers.get('cache-control'), /no-cache.*must-revalidate/)
+  assert.doesNotMatch(image.headers.get('cache-control'), /immutable|max-age=[1-9]/)
+  assert.equal(image.headers.get('x-content-type-options'), 'nosniff')
+  const etag = image.headers.get('etag')
+  assert.ok(etag)
+  await verify(await anon.request(originalImage.publicPath, { headers: { 'If-None-Match': etag } }), 304)
+  const variants = Object.values(publicRadio.image.variants)
+  assert.equal(variants.length, 6)
+  await Promise.all(Array.from({ length: 24 }, async (_, index) => {
+    const result = await anon.request(new URL(variants[index % variants.length]).pathname)
+    assert.equal(result.status, 200)
+    assert.match(result.headers.get('content-type'), /image\/webp/)
+    assert.ok((await result.arrayBuffer()).byteLength > 20)
+  }))
+  await verify(await anon.request('/a7-radio-images/index.php'), 403)
+}
+const bytes = Buffer.from(await image.arrayBuffer())
+if (staticMedia) {
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF')
+  assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8L')
+  const dimensions = bytes.readUInt32LE(21)
+  assert.equal((dimensions & 0x3fff) + 1, 512)
+  assert.equal(((dimensions >> 14) & 0x3fff) + 1, 512)
+} else {
+  assert.equal(bytes.toString('ascii', 12, 16), 'IHDR')
+  assert.equal(bytes.readUInt32BE(16), 512)
+  assert.equal(bytes.readUInt32BE(20), 512)
+}
 await verify(await anon.request('/app/'), 200)
 await verify(await anon.request('/app/wp-admin/'), 302)
 await verify(await anon.request('/app/wp-json/'), 200)
@@ -308,11 +342,19 @@ await revision(revised, false, { appLinkMode: 'platforms', androidAppUrl: 'http:
 const platformLinks = { appLinkMode: 'platforms', androidAppUrl: 'https://play.google.com/store/apps/details?id=com.example.radio' }
 await revision(revised, true, platformLinks)
 assert.equal((await json(await anon.request(rest + '/radios/' + radio.slug), 200)).appLinkMode, 'single')
+const ownPending = await json(await ownerA.request(privatePath, { headers }), 200)
+assert.equal(ownPending.imagePublicUrl, null)
+const privatePreview = await ownerA.request(ownPending.imagePath, { headers })
+assert.match(privatePreview.headers.get('content-type'), staticMedia ? /image\/webp/ : /image\/png/)
+assert.match(privatePreview.headers.get('cache-control'), /no-store/)
+await verify(privatePreview, 200)
+await verify(await ownerB.request(ownPending.imagePath, { headers: { 'X-WP-Nonce': ownerB.nonce } }), 404)
 const rejectedImage = (await reviewImages())[1]
 assert.notEqual(rejectedImage.api, originalImage.api)
 await verify(await anon.request(rejectedImage.api), 404)
+await verify(await anon.request(rejectedImage.publicPath), 404)
 await verify(await anon.request(rejectedImage.disk), 403)
-await verify(await anon.request(originalImage.api, { method: 'HEAD' }), 200)
+await verify(await anon.request(originalImage.publicPath, { method: 'HEAD' }), 200)
 assert.ok((await verify(await anon.request(page), 200)).includes('<h1>' + original + '</h1>'))
 const stale = await moderationForm()
 await decide('reject', 303, stale)
@@ -327,9 +369,19 @@ const decisions = await Promise.all([1, 2].map(() => admin.request('/app/wp-admi
   method: 'POST', body: form({ ...concurrent, decision: 'approve', reason: '' }),
 })))
 assert.deepEqual(decisions.map(response => response.status).sort(), [303, 409])
-await verify(await anon.request(replacementImage.api, { method: 'HEAD' }), 200)
+await verify(await anon.request(replacementImage.publicPath, { method: 'HEAD' }), 200)
 await verify(await anon.request(rejectedImage.api), 404)
 await verify(await anon.request(originalImage.api), 404)
+await verify(await anon.request(originalImage.publicPath), 404)
+if (staticMedia) {
+  await Promise.all(Object.values(publicRadio.image.variants).map(async url => {
+    const response = await anon.request(new URL(url).pathname, {
+      headers: { 'If-None-Match': image.headers.get('etag') },
+    })
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    await verify(response, 404)
+  }))
+}
 await verify(await anon.request(replacementImage.disk), 403)
 const platformPage = await verify(await anon.request(page), 200)
 assert.ok(platformPage.includes('<h1>' + revised + '</h1>'))
@@ -374,6 +426,7 @@ else {
   await decideRequest('removal', 'Solicitante ' + suffix)
   await verify(await anon.request(page), 404)
   await verify(await anon.request(replacementImage.api), 404)
+  await verify(await anon.request(replacementImage.publicPath), 404)
   assert.ok(!(await verify(await anon.request('/sitemap.xml'), 200)).includes(radio.slug))
   const deletion = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&view=delete&radio=' + radio.id), 200)
   const deleteNonce = deletion.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
@@ -399,7 +452,7 @@ if (!process.env.A7_KEEP_DEMO) {
   assert.equal(linked.categorySuggestion.name, category)
   const queue = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=queue&s=' + linked.id), 200)
   const bulkNonce = queue.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
-  const selection = queue.match(/name="selected\[\]" value="([^"]+)"/)?.[1]
+  const selection = [...queue.matchAll(/name="selected\[\]" value="([^"]+)"/g)].find(([, value]) => value.startsWith(linked.id + ':'))?.[1]
   assert.ok(bulkNonce && selection && queue.includes(category))
   const bulk = async (decision, reason) => {
     const data = form({ action: 'a7r_bulk', _wpnonce: bulkNonce, decision, reason, filter: 'queue' })
@@ -419,7 +472,7 @@ if (!process.env.A7_KEEP_DEMO) {
   assert.match(await bulk('approve', ''), /A versão mudou/)
   const all = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=all&s=' + linked.id), 200)
   const allNonce = all.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
-  const deleteSelection = all.match(/name="selected\[\]" value="([^"]+)"/)?.[1]
+  const deleteSelection = [...all.matchAll(/name="selected\[\]" value="([^"]+)"/g)].find(([, value]) => value.startsWith(linked.id + ':'))?.[1]
   const batchDelete = form({ action: 'a7r_bulk', _wpnonce: allNonce, decision: 'delete', confirmDelete: 1, filter: 'all' })
   batchDelete.append('selected[]', deleteSelection)
   await verify(await admin.request('/app/wp-admin/admin-post.php', { method: 'POST', body: batchDelete }), 303)

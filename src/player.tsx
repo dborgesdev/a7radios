@@ -22,7 +22,7 @@ import { listenToRemoteMetadata } from "./remoteMetadata";
 import { listenToMetadata, type NowPlaying } from "./metadata";
 import { FavoriteButton } from "./favorites";
 import { Link } from "react-router-dom";
-import { radioPath, type Radio } from "./domain";
+import { imageSrcSet, radioPath, type Radio } from "./domain";
 
 type PlaybackClock = { elapsed: number; startedAt: number | null };
 const idleClock: PlaybackClock = { elapsed: 0, startedAt: null };
@@ -353,6 +353,8 @@ export function IntegratedPlayer({
 
   const source =
     artwork ?? (radio.image.url !== failedLogo ? radio.image.url : undefined);
+  const variants = radio.image.variants;
+  const logoSrcSet = artwork ? undefined : imageSrcSet(variants, [192, 256, 384, 512]);
 
   const track = [metadata?.artist, metadata?.title].filter(Boolean).join(" - ");
 
@@ -369,6 +371,8 @@ export function IntegratedPlayer({
           {source ? (
             <img
               src={source}
+              srcSet={logoSrcSet}
+              sizes={logoSrcSet ? "(max-width: 639px) 180px, (max-width: 1023px) 240px, min(calc(25vw - 85px), 240px)" : undefined}
               alt={artwork ? "Capa da música" : radio.image.alt || radio.name}
               className="h-full w-full object-contain"
               referrerPolicy="no-referrer"
@@ -510,13 +514,17 @@ function NowPlayingInfo({
 }) {
   const [failed, setFailed] = useState("");
   const artwork = metadata?.artwork !== failed ? metadata?.artwork : undefined;
-  const source = artwork ?? radio.image.url;
+  const variants = radio.image.variants;
+  const source = artwork ?? variants?.[64] ?? radio.image.url;
+  const logoSrcSet = artwork ? undefined : imageSrcSet(variants, [64, 128]);
   const title = metadata?.title ?? radio.name;
   return (
     <div className="playing-info">
       {source && source !== failed ? (
         <img
           src={source}
+          srcSet={logoSrcSet}
+          sizes={logoSrcSet ? "52px" : undefined}
           width="52"
           height="52"
           alt=""

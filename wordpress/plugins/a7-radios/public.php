@@ -119,6 +119,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
     if (in_array($route, ['/recuperar-senha', '/confirmar-email'], true)) header('Referrer-Policy: no-referrer');
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') exit;
     $image = $radio ? $radio['image']['url'] : origin() . '/a7-og.jpg';
+    $image_srcset = media_srcset($radio['image']['variants'] ?? [], [192, 256, 384, 512]);
     $assets = front_assets();
     $body_title = explode(' | ', $title, 2)[0];
     ?>
@@ -167,7 +168,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
     <header class="station-hero"><div class="shell station-shell">
         <nav class="breadcrumb" aria-label="Você está em"><a href="/">Início</a> / <a href="/radios/">Rádios</a></nav>
         <div class="station-identity">
-            <div class="station-art"><img class="cover" width="512" height="512" src="<?= esc_url($image) ?>" alt="<?= esc_attr($radio['image']['alt']) ?>"></div>
+            <div class="station-art"><img class="cover" width="512" height="512" src="<?= esc_url($image) ?>"<?php if ($image_srcset): ?> srcset="<?= esc_attr($image_srcset) ?>" sizes="(max-width: 639px) 180px, (max-width: 1023px) 240px, min(calc(25vw - 85px), 240px)"<?php endif; ?> alt="<?= esc_attr($radio['image']['alt']) ?>"></div>
             <div class="station-copy"><p class="station-category"><a href="<?= esc_url(add_query_arg('category', $radio['category']['slug'], '/radios/')) ?>"><?= esc_html($radio['category']['name']) ?></a></p>
             <h1><?= esc_html($radio['name']) ?></h1>
             <p class="station-location"><?= esc_html(implode(', ', array_filter([$radio['city'] ?? '', $radio['region'], $radio['country']]))) ?></p>
@@ -199,7 +200,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
             <h1>Rádios do Brasil<br>em um só <em>lugar</em></h1>
             <p>Encontre emissoras por categoria, região e estilo. Do Brasil para o mundo.</p>
         </div>
-        <form class="hero-search" role="search" action="/radios/" method="get">
+        <form class="hero-search" role="search" aria-label="Busca de rádios na página inicial" action="/radios/" method="get">
             <label><input type="search" name="search" aria-label="Buscar rádio, categoria ou cidade" placeholder="Rádio, categoria ou cidade"></label>
             <button class="button primary">Buscar</button>
         </form>

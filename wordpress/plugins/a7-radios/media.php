@@ -134,6 +134,9 @@ function save_image(\WP_REST_Request $request, ?string $previous): string|\WP_Er
             return err('Não foi possível gerar a imagem quadrada.', 422, $field);
         }
         @chmod($path, 0600);
+        if (static_media_enabled() && !prepare_private_thumbnail($asset)) {
+            error_log('A7 Radios image processing: could not prepare protected thumbnail');
+        }
         return $asset;
     } finally {
         if ($temporary && is_file($temporary)) wp_delete_file($temporary);
@@ -142,19 +145,60 @@ function save_image(\WP_REST_Request $request, ?string $previous): string|\WP_Er
 
 function remove_unreferenced_image(string $asset): void {
     $directory = private_dir();
-    if ($directory && preg_match('/^[a-f0-9]{48}$/D', $asset)) wp_delete_file("$directory/$asset.png");
+    if ($directory && preg_match('/^[a-f0-9]{48}$/D', $asset)) {
+        wp_delete_file("$directory/$asset.png");
+        $thumbnail = "$directory/$asset-128.webp";
+        if (is_file($thumbnail)) wp_delete_file($thumbnail);
+    }
 }
 
-function image_output(string $asset, bool $public): \WP_Error {
+function prepare_private_thumbnail(string $asset): bool {
+    if (!lossless_webp_available()) return true;
+    $directory = private_dir();
+    if (!$directory || !preg_match('/^[a-f0-9]{48}$/D', $asset)) return false;
+    $prefix = "$directory/$asset";
+    $source = "$prefix.png";
+    if (is_link($source) || !is_file($source)) return false;
+    if (is_file("$prefix-128.webp") && !is_link("$prefix-128.webp")) return true;
+    return publish_webp_variants($source, $directory, $prefix, [128], 0600);
+}
+
+function image_output(string $asset, bool $public, bool $thumbnail = false): \WP_Error {
     if (!preg_match('/^[a-f0-9]{48}$/D', $asset)) return err('Imagem indisponível.', 404);
     $directory = private_dir();
-    $path = $directory ? "$directory/$asset.png" : '';
-    if (!$path || is_link($path) || !is_file($path) || !is_readable($path)) return err('Imagem indisponível.', 404);
+    if (!$directory) return image_backend_unavailable('protected storage unavailable');
+    $path = "$directory/$asset.png";
+    $mime = 'image/png';
+    $preview = "$directory/$asset-128.webp";
+    if (!$public && $thumbnail && is_file($preview) && !is_link($preview)) {
+        $path = $preview;
+        $mime = 'image/webp';
+    }
+    if (is_link($path) || !is_file($path)) return err('Imagem indisponível.', 404);
+    $file = @fopen($path, 'rb');
+    if (!$file) {
+        clearstatcache(true, $path);
+        return is_file($path) ? image_backend_unavailable('protected file could not be opened') : err('Imagem indisponível.', 404);
+    }
+    // Read and measure the same open file, including during concurrent removal.
+    $stat = fstat($file);
+    if (!$stat || ($stat['mode'] & 0170000) !== 0100000 || $stat['size'] < 1) {
+        fclose($file);
+        return image_backend_unavailable('invalid protected file');
+    }
     if ($public) header('Cache-Control: public, max-age=0, must-revalidate');
     else no_store();
-    header('Content-Type: image/png');
+    header('Content-Type: ' . $mime);
     header('X-Content-Type-Options: nosniff');
-    header('Content-Length: ' . filesize($path));
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') readfile($path);
+    header('Content-Length: ' . $stat['size']);
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD' && @fpassthru($file) !== $stat['size'] && !connection_aborted()) {
+        error_log('A7 Radios image delivery: incomplete protected file read');
+    }
+    fclose($file);
     exit;
+}
+
+function image_backend_unavailable(string $reason): \WP_Error {
+    error_log('A7 Radios image delivery: ' . $reason);
+    return err('Armazenamento de imagens temporariamente indisponível.', 503);
 }
