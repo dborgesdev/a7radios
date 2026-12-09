@@ -5,7 +5,8 @@ import { get } from 'node:http'
 
 const origin = process.env.A7_TEST_ORIGIN ?? 'http://127.0.0.1:8173'
 assert.match(origin, /^http:\/\/(?:127\.0\.0\.1|localhost):[0-9]+$/, 'Use a WordPress local descartável.')
-const { email, password, categoryId } = JSON.parse(await readFile('.local/local-admin.json', 'utf8'))
+const localDir = process.env.A7_TEST_LOCAL_DIR ?? '.local'
+const { email, password, categoryId } = JSON.parse(await readFile(localDir + '/local-admin.json', 'utf8'))
 const logo = new Blob([await readFile('public/a7-icon.png')], { type: 'image/png' })
 const rest = '/app/wp-json/a7-radios/v1'
 const staticMedia = process.env.A7_TEST_STATIC_MEDIA === '1'
@@ -57,7 +58,7 @@ const ownerPassword = 'A7!qa-' + randomUUID()
 
 async function confirmation(browser, address) {
   const digest = createHash('sha256').update(address.toLowerCase()).digest('hex')
-  const message = await readFile('.local/mail/' + digest + '.txt', 'utf8')
+  const message = await readFile(localDir + '/mail/' + digest + '.txt', 'utf8')
   const link = new URL(message.trim().split(/\s+/).at(-1))
   assert.equal(link.origin, origin)
   assert.equal(link.pathname, '/confirmar-email/')
@@ -205,6 +206,58 @@ await verify(await ownerB.request(privatePath + '/revisions', {
   method: 'POST', headers: { 'X-WP-Nonce': ownerB.nonce }, body: form(fields),
 }), 404)
 console.log('OK submissão idempotente, nova rádio privada, sitemap e isolamento entre titulares')
+
+if (process.env.A7_TEST_CONTACT === '1') {
+  const route = rest + '/contact'
+  const payload = { origin: 'public', name: 'Visitante DEMO', email: 'contact-' + suffix + '@example.test',
+    subject: 'general', message: 'Contato DEMO ' + suffix, website: '' }
+  const contact = (browser, changes = {}, headers = {}) => browser.request(route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ ...payload, ...changes }),
+  })
+  const panel = await anon.request('/painel/suporte/')
+  assert.match(panel.headers.get('cache-control'), /no-store/)
+  assert.match(panel.headers.get('x-robots-tag'), /noindex/)
+  await verify(panel, 200)
+  await verify(await anon.request(route), 404)
+  await verify(await contact(anon, {}, { Origin: 'https://example.test' }), 403)
+  await verify(await contact(anon, { message: 'a'.repeat(24577) }), 413)
+  await verify(await contact(anon, { website: 'spam' }), 400)
+  await verify(await contact(anon, { subject: 'malformed' }), 400)
+  await verify(await contact(anon, { origin: 'malformed' }), 400)
+  await verify(await contact(anon, { email: 'a@example.test\r\nBcc: b@example.test' }), 400)
+  await verify(await contact(anon, { radioId: radio.id }), 400)
+  await verify(await contact(anon, { origin: 'support' }), 401)
+  await verify(await contact(ownerA, { origin: 'edit', radioId: radio.id }), 401)
+  await verify(await contact(ownerB, { origin: 'edit', radioId: radio.id }, { 'X-WP-Nonce': ownerB.nonce }), 404)
+  await verify(await contact(anon, { message: '[DEMO falha do transporte]' }), 503)
+  const first = await contact(anon, { to: 'attacker@example.test', from: 'attacker@example.test',
+    headers: { Bcc: 'attacker@example.test' }, message: payload.message + ' <b>texto</b>' })
+  assert.match(first.headers.get('cache-control'), /no-store/)
+  assert.equal((await json(first, 200)).sent, true)
+  assert.equal((await json(await contact(anon, { message: payload.message + ' <b>texto</b>' }), 200)).sent, true)
+  const sessionA = await json(await ownerA.request(ajax + 'session'), 200)
+  assert.ok(sessionA.user.email)
+  await verify(await contact(ownerA, { origin: 'edit', subject: 'edit', radioId: radio.id,
+    radioName: 'Nome adulterado', userId: 999 }, { 'X-WP-Nonce': ownerA.nonce }), 200)
+  const messages = (await readFile(localDir + '/mail/contact.ndjson', 'utf8')).trim().split('\n')
+    .map(line => JSON.parse(line)).filter(mail => mail.message.includes(payload.message))
+  assert.equal(messages.length, 2)
+  assert.equal(messages[0].to, 'a7radios@gmail.com')
+  assert.equal(messages[0].subject, '[A7 Rádios] Contato — Dúvidas gerais')
+  assert.deepEqual(messages[0].headers, ['Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' + payload.email])
+  assert.doesNotMatch(messages[0].message, /<b>|attacker/)
+  assert.equal(messages[1].subject, '[A7 Rádios] Suporte — Alteração de rádio cadastrada')
+  assert.ok(messages[1].headers.includes('Reply-To: ' + sessionA.user.email))
+  assert.ok(messages[1].message.includes('Rádio: ' + radio.draft.name))
+  assert.doesNotMatch(messages[1].message, /Nome adulterado/)
+  await verify(await contact(anon, { message: 'Terceira tentativa DEMO' }), 200)
+  await verify(await contact(anon, { message: 'Excesso por endereço DEMO' }), 429)
+  await verify(await contact(anon, { email: 'outro-' + payload.email }), 200)
+  await verify(await contact(anon, { email: 'mais-' + payload.email }), 200)
+  await verify(await contact(anon, { email: 'global-' + payload.email }), 429)
+  console.log('OK contato público e autenticado, titularidade, método, validação, transporte, deduplicação e limites')
+}
 
 async function moderationForm() {
   const screen = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&radio=' + radio.id), 200)
@@ -488,7 +541,7 @@ console.log('OK logout encerra a sessão')
 
 await action(anon, 'recover', { email: ownerB.email })
 const digest = createHash('sha256').update(ownerB.email.toLowerCase()).digest('hex')
-const mail = await readFile('.local/mail/' + digest + '.txt', 'utf8')
+const mail = await readFile(localDir + '/mail/' + digest + '.txt', 'utf8')
 const link = new URL(mail.trim().split(/\s+/).at(-1))
 assert.equal(link.origin, origin)
 assert.equal(link.pathname, '/recuperar-senha/')

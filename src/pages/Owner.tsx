@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AudioLines, Check, Clock3, Plus, XCircle } from 'lucide-react'
-import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useMatch, useOutletContext } from 'react-router-dom'
 import { useApi } from '../api'
 import { useAuth } from '../auth'
 import { OwnerRadioImage } from '../components/OwnerRadioImage'
@@ -8,23 +8,29 @@ import { PageHero } from '../components/PageHero'
 import { Empty } from '../components/RadioCards'
 import { locationLabel, radioPath, statusLabel, type OwnRadio, type Status } from '../domain'
 
+export type OwnerOutlet = { radios: ReturnType<typeof useApi<OwnRadio[]>> }
+
 export function OwnerLayout() {
   const { value, error, send } = useAuth()
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
+  const dashboard = useMatch('/painel/')
+  const support = useMatch('/painel/suporte/')
+  const radios = useApi<OwnRadio[]>(value?.nonce && (dashboard || support) ? '/me/radios' : null, value?.nonce)
   if (error) return <div className="shell page"><Empty>{error}</Empty></div>
   if (!value) return <div className="shell page" role="status">Verificando sessão…</div>
   if (!value.authenticated) return <Navigate to="/login/" replace />
   return <>
     <nav className="shell actions owner-nav" aria-label="Painel">
-      <div className="actions"><NavLink to="/painel/" end>Minhas rádios</NavLink><NavLink to="/painel/dados/">Dados cadastrais</NavLink></div>
+      <div className="actions"><NavLink to="/painel/" end>Minhas rádios</NavLink><NavLink to="/painel/dados/">Dados cadastrais</NavLink>
+        <NavLink to="/painel/suporte/">Suporte</NavLink></div>
       <button type="button" className="button secondary" disabled={busy} onClick={async () => {
         setBusy(true); setFailure('')
         try { await send('logout') } catch (error) { setFailure((error as Error).message) } finally { setBusy(false) }
       }}>Sair</button>
     </nav>
     {failure && <p role="alert">{failure}</p>}
-    <Outlet />
+    <Outlet context={{ radios } satisfies OwnerOutlet} />
   </>
 }
 
@@ -50,7 +56,7 @@ export function Dashboard() {
 
 function OwnerRadios() {
   const { value } = useAuth()
-  const result = useApi<OwnRadio[]>('/me/radios', value?.nonce)
+  const { radios: result } = useOutletContext<OwnerOutlet>()
   return <section className="shell page" aria-labelledby="owner-radios">
     <div className="section-heading"><h2 id="owner-radios">Minhas rádios</h2></div>
     {result.loading && <p role="status">Carregando rádios…</p>}

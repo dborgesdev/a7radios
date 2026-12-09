@@ -36,7 +36,7 @@ function archive(string $path, array $files): void
 function changed_files(array $files, string $baseline, string $expected_hash, bool $normalize_text = false): array
 {
     if (!is_file($baseline) || !hash_equals($expected_hash, hash_file('sha256', $baseline))) {
-        throw new RuntimeException('Pacote-base 2.5.0 ausente ou com SHA-256 divergente: ' . basename($baseline));
+        throw new RuntimeException('Pacote-base ausente ou com SHA-256 divergente: ' . basename($baseline));
     }
     $zip = new ZipArchive();
     if ($zip->open($baseline, ZipArchive::CHECKCONS | ZipArchive::RDONLY) !== true) {
@@ -98,6 +98,38 @@ function incremental_251(string $staging, string $output, array $plugin, array $
     return $name;
 }
 
+function incremental_260(string $staging, string $output, array $plugin, array $frontend): string
+{
+    $base = getenv('A7_RELEASE_BASE_DIR') ?: 'release/definitivos/2.5.1';
+    $plugin = changed_files($plugin, "$base/a7-radios-wordpress-2.5.1.zip", '1b7277190859784d45a382e025a6b21d8aa42b842f310ccd72f25dcb2b1f814d', true);
+    $frontend = changed_files($frontend, "$base/a7-radios-frontend-2.5.1.zip", '966f44f07293c414bde7a7615bab8c3c1c703ad2e05125f698aa42d2960b589d');
+    $expected = array_map(static fn($name) => "a7-radios/$name.php", ['a7-radios', 'api', 'auth', 'contact', 'public']);
+    if (array_diff(array_keys($plugin), $expected) || array_diff($expected, array_keys($plugin))) {
+        throw new RuntimeException('Inventário PHP da atualização 2.6.0 divergente.');
+    }
+    if (!isset($frontend['index.html'], $frontend['.vite/manifest.json'])) {
+        throw new RuntimeException('Build incremental sem HTML ou manifesto atualizado.');
+    }
+    $payload = [];
+    foreach ($frontend as $entry => $file) {
+        if (!in_array($entry, ['index.html', '.vite/manifest.json'], true) && !preg_match('#^assets/[\w.-]+\.(?:js|css)$#D', $entry)) {
+            throw new RuntimeException("Arquivo inesperado no frontend incremental: $entry");
+        }
+        $payload['public_html/' . $entry] = $file;
+    }
+    foreach ($plugin as $entry => $file) $payload['public_html/app/wp-content/plugins/' . $entry] = $file;
+    $payload['ATUALIZACAO.md'] = 'docs/hostinger-incremental-2.6.0.md';
+    $payload['POLITICA-DE-PRIVACIDADE.md'] = 'docs/politica-de-privacidade.md';
+    $payload['a7radios-2.5.1-php-sha256.txt'] = 'docs/a7radios-2.5.1-php-sha256.txt';
+    ksort($payload);
+    $checksums = '';
+    foreach ($payload as $entry => $file) $checksums .= hash_file('sha256', $file) . "  $entry\n";
+    if (file_put_contents("$staging/SHA256SUMS.txt", $checksums) === false) throw new RuntimeException('Falha ao gravar checksums incrementais.');
+    $name = 'a7-radios-hostinger-incremental-2.5.1-para-2.6.0.zip';
+    archive("$output/$name", $payload + ['SHA256SUMS.txt' => "$staging/SHA256SUMS.txt"]);
+    return $name;
+}
+
 try {
     $staging = realpath($argv[1] ?? '');
     $local = realpath('.local');
@@ -156,11 +188,12 @@ try {
         'ATUALIZACAO.txt' => "$staging/ATUALIZACAO.txt",
         'HOSTINGER.md' => 'docs/hostinger.md',
         'htaccess-raiz.txt' => 'dist/.htaccess',
-    ]);
+    ] + ($version === '2.6.0' ? ['POLITICA-DE-PRIVACIDADE.md' => 'docs/politica-de-privacidade.md'] : []));
 
     $manifest['sha256'] = [];
     $packages = [$wordpress, $frontend, $hostinger];
     if ($version === '2.5.1') $packages[] = incremental_251($staging, $output, $plugin, $files);
+    if ($version === '2.6.0') $packages[] = incremental_260($staging, $output, $plugin, $files);
     foreach ($packages as $name) {
         $manifest['sha256'][$name] = hash_file('sha256', "$output/$name");
     }

@@ -1,15 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Heart, Menu, Search, UserRound } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { demo, useApi } from "../api";
 import type { Category } from "../domain";
 import { PlayerBar } from "../player";
+import { ContactDialog, type ContactDialogHandle } from "./ContactDialog";
+import { contactEmail } from "./ContactForm";
 
 export function Layout() {
   const { value } = useAuth();
   const categories = useApi<Category[]>("/categories");
   const [menu, setMenu] = useState(false);
+  const contact = useRef<ContactDialogHandle>(null);
   const navigate = useNavigate();
   function closeNavigation(event: React.MouseEvent<HTMLElement>) {
     if (event.target instanceof Element && event.target.closest("a"))
@@ -101,6 +104,10 @@ export function Layout() {
             <Link to="/favoritos/">
               <Heart size={17} /> Favoritos
             </Link>
+            <button type="button" className="min-h-11 rounded-lg px-2 text-sm font-semibold hover:underline"
+              aria-haspopup="dialog" onClick={event => contact.current?.open(event.currentTarget)}>
+              Fale conosco
+            </button>
           </nav>
           <form className="header-search" role="search" aria-label="Busca do cabeçalho" onSubmit={search}>
             <Search size={16} />
@@ -128,13 +135,14 @@ export function Layout() {
       <main id="conteudo" className="main" tabIndex={-1}>
         <Outlet context={categories} />
       </main>
-      <Footer />
+      <Footer onContact={trigger => contact.current?.open(trigger)} />
       <PlayerBar />
+      <ContactDialog ref={contact} context={{ origin: "public" }} />
     </>
   );
 }
 
-export function Footer() {
+export function Footer({ onContact }: { onContact: (trigger: HTMLElement) => void }) {
   return (
     <footer className="site-footer">
       <div className="shell footer-inner">
@@ -150,6 +158,11 @@ export function Footer() {
           <Link to="/termos/">Termo de Responsabilidade</Link>
           <Link to="/privacidade/">Política de Privacidade</Link>
         </div>
+        <section className="grid justify-items-start">
+          <button type="button" className="min-h-11 text-sm font-semibold hover:underline"
+            aria-haspopup="dialog" onClick={event => onContact(event.currentTarget)}>Fale conosco</button>
+          <a href={"mailto:" + contactEmail}>{contactEmail}</a>
+        </section>
         <small>© {new Date().getFullYear()} A7 Rádios On-Line</small>
         <a
           href="https://smartlocal.com.br"

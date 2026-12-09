@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { CategorySuggestion } from '../components/CategorySuggestion'
 import { AppLinkFields } from '../components/AppLinkFields'
 import { RemovalRequest } from '../components/RemovalRequest'
+import { ContactDialog, type ContactDialogHandle } from '../components/ContactDialog'
 import { PageHero } from '../components/PageHero'
 import { statusLabel, type Category, type OwnRadio, type Terms } from '../domain'
 
@@ -32,6 +33,7 @@ function Editor({ existing, categories, terms, remoteImages, nonce }: {
   existing?: OwnRadio; categories: Category[]; terms: Terms; remoteImages: boolean; nonce: string
 }) {
   const navigate = useNavigate()
+  const contact = useRef<ContactDialogHandle>(null)
   const draft = existing?.draft
   const [suggestion, setSuggestion] = useState(existing?.categorySuggestion ?? undefined)
   const [imageError, setImageError] = useState('')
@@ -139,6 +141,16 @@ function Editor({ existing, categories, terms, remoteImages, nonce }: {
       </fieldset>
       <button className="button primary" disabled={busy || !!locked || !terms || !!imageError || (!categories.length && !suggestion)}>{busy ? 'Enviando…' : 'Enviar para análise'}</button>
     </form>
+    <section className="form-panel mt-4">
+      <h2>{existing ? 'Precisa de ajuda para alterar sua rádio?' : 'Precisa de ajuda para cadastrar sua rádio?'}</h2>
+      <p>{existing ? 'Nossa equipe pode ajudar com a alteração da sua rádio.'
+        : 'Nossa equipe está à disposição para esclarecer suas dúvidas e auxiliar no cadastro.'}</p>
+      <button type="button" className="button secondary mt-3" aria-haspopup="dialog"
+        onClick={event => contact.current?.open(event.currentTarget)}>Fale conosco</button>
+      <ContactDialog ref={contact} context={existing
+        ? { origin: 'edit', radio: { id: existing.id, name: existing.draft.name } }
+        : { origin: 'registration' }} />
+    </section>
     {!!existing?.history.length && <section><h2>Histórico</h2><ul>
       {existing.history.map(item => <li key={item.id + '-' + item.status + '-' + item.decidedAt}>{item.decidedAt && new Date(item.decidedAt).toLocaleDateString('pt-BR')} ·
         {' ' + statusLabel[item.status]}{item.reason && ' · ' + item.reason}</li>)}</ul></section>}

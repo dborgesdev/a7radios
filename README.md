@@ -40,6 +40,8 @@ php -S 127.0.0.1:8173 -t .local/www scripts/local-router.php
 
 Abra [o portal integrado](http://127.0.0.1:8173/) ou [o painel WordPress local](http://127.0.0.1:8173/app/wp-admin/). Para usar Apache e exercitar os rewrites, sirva `.local/www/` como document root, habilite `mod_rewrite` e `mod_headers`, permita o `.htaccess` e configure os permalinks de WordPress em `/app/`. O servidor PHP embutido é uma alternativa de desenvolvimento.
 
+Para testar contato e suporte, use o WordPress descartável com a captura local atualizada de `scripts/local-mail-fixture.php`. Defina `A7_TEST_CONTACT=1` antes de rodar `node scripts/test-local.mjs` para incluir o endpoint de contato. A suíte exercita os limites compartilhados, por isso deve usar um banco descartável com contadores livres. O transporte de teste captura as mensagens em `.local/mail/contact.ndjson`. Consulte o [guia da Hostinger](docs/hostinger.md#atualização-260--contato-e-suporte-por-e-mail) para a homologação com GoSMTP e Brevo.
+
 ## Verificações
 
 ```powershell
@@ -51,7 +53,7 @@ node scripts/test-local.mjs
 
 O teste HTTP cria dois proprietários DEMO no banco descartável e exercita login, recuperação, nonce, isolamento, envio, revisão, aprovação, rejeição, arquivamento e SEO sem JavaScript. Por padrão, arquiva a rádio de teste ao final. Para conservar uma rádio DEMO aprovada no banco local, execute com `$env:A7_KEEP_DEMO = '1'`. Se mudar a porta, ajuste `A7R_ORIGIN` e `$env:A7_TEST_ORIGIN` para o mesmo endereço.
 
-Consulte [arquitetura](docs/architecture.md) e [HostGator, publicação e rollback](docs/deployment.md).
+Consulte [arquitetura](docs/architecture.md) e [Hostinger, publicação e rollback](docs/hostinger.md).
 
 ## Release definitivo
 

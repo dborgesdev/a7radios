@@ -111,7 +111,8 @@ async function release() {
   if (read('dist/.htaccess') !== read('public/.htaccess')) throw new Error('Regras Apache do build divergem da fonte.')
 
   for (const file of pluginFiles) {
-    const installed = join(root, '.local/www/app/wp-content/plugins/a7-radios', file.slice(plugin.length + 1))
+    const installed = join(root, process.env.A7_TEST_LOCAL_DIR ?? '.local',
+      'www/app/wp-content/plugins/a7-radios', file.slice(plugin.length + 1))
     if (!existsSync(installed) || sha256(readFileSync(installed)) !== sha256(readFileSync(join(root, file)))) {
       throw new Error('Instale o plugin da árvore atual no WordPress local antes da suíte: ' + file)
     }
