@@ -1,5 +1,30 @@
 # Homologação na Hostinger
 
+## Atualização 2.6.0 — contato e suporte por e-mail
+
+O formulário aparece no cabeçalho, no rodapé, no cadastro e na edição de rádios e em `/painel/suporte/`. O frontend usa `POST /app/wp-json/a7-radios/v1/contact` somente no envio. O plugin encaminha a mensagem a `a7radios@gmail.com` via `wp_mail()` e GoSMTP/Brevo, com o remetente da configuração existente e o endereço validado do solicitante como Reply-To. Cadastro, edição e suporte usam os dados da sessão. O plugin valida o nonce, a capability e a titularidade da rádio associada.
+
+O endpoint usa contadores atômicos de até 8 tentativas por IP e 3 por conta ou endereço de contato a cada hora. Os tetos compartilhados são 6 tentativas por hora e 20 por dia. As janelas são fixas, seguem UTC e contabilizam reservas mesmo quando o transporte falha. Em caso de HTTP 429, o formulário oferece o link de e-mail como alternativa. Chaves HMAC e contagens expiram e são limpas pelo WP-Cron. Um recibo temporário sem conteúdo evita o reenvio da mesma mensagem durante 10 minutos. O formulário tem honeypot e aceita JSON de até 24 KiB. Confira o bypass de cache para a rota REST e se GoSMTP, WordPress e a hospedagem estão configurados sem registro de conteúdo de e-mails ou corpos de requisição.
+
+O plugin usa o `REMOTE_ADDR` que chega ao PHP. Se o valor for do proxy, visitantes podem compartilhar um contador de IP ou mudar de contador conforme a conexão passa por endereços distintos do proxy. A proteção por conta ou e-mail e os dois tetos compartilhados continuam ativos. Antes de publicar, confirme com a Hostinger ou em diagnóstico privado de leitura se duas redes controladas chegam com os endereços de visitante distintos esperados. Se houver restauração de IP na origem, confirme com a hospedagem como ela autentica o tráfego da zona e trata conexões diretas. Faça essa checagem na camada LiteSpeed/PHP. [Requisitos de confiança para cabeçalhos de IP no Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/#trust-visitor-ip-headers)
+
+### Instalação sobre a 2.5.1
+
+1. Compare os PHP instalados do plugin com os arquivos correspondentes do ZIP WordPress definitivo da 2.5.1 usando SHA-256. Em um terminal autorizado, execute `find . -type f -name '*.php' -exec sha256sum {} + | sort` na pasta do plugin instalado e na pasta equivalente do ZIP extraído. Compare toda a saída para identificar diferenças, arquivos extras ou ausentes. Investigue qualquer divergência antes de substituir o plugin.
+2. Na janela de atualização, faça backup do plugin, `index.html`, `.vite/manifest.json` e `.htaccess` da raiz. Use os ZIPs WordPress e frontend do pacote Hostinger 2.6.0 e confira os hashes dos três ZIPs no `release.json`.
+3. Envie os novos assets com hash, preservando os antigos. Substitua o plugin pelo ZIP 2.6.0. Inclua `/painel/suporte/` na regra de rotas conhecidas do `.htaccess` da raiz, conforme `htaccess-raiz.txt`, e publique juntos `index.html` e `.vite/manifest.json`. Preserve `/app/.htaccess`, a configuração SMTP, o banco e as mídias. A atualização usa a tabela de limites existente.
+4. Em homologação, verifique acesso direto e atualização da aba Suporte, incluindo `no-store` e `noindex`. Faça um envio controlado e registre separadamente o retorno de `wp_mail()`, o aceite do GoSMTP/Brevo, o recebimento no Gmail e o endereço que o Gmail usa ao responder.
+
+### Rollback para a 2.5.1
+
+Restaure como conjunto o plugin completo da 2.5.1, seu `index.html`, seu `.vite/manifest.json` e a regra de rotas anterior. Preserve os ajustes da hospedagem no `.htaccess`. Se o plugin for reposto por sobreposição manual, retire também o `contact.php` introduzido na 2.6.0. Mantenha os assets com hash, o banco corrente, as mídias e a configuração SMTP. Confira a home, uma rádio pública e o acesso ao painel. Se a política atualizada já tiver sido publicada, trate sua revisão separadamente no histórico de **Documentos aprovados**.
+
+### Política de privacidade
+
+A versão 1.1 aprovada acompanha ambos os pacotes Hostinger da 2.6.0 em `POLITICA-DE-PRIVACIDADE.md`. Na instalação manual, confira a base oficial `20261123-183545-7be5fd31` e publique o Markdown pelo painel **Documentos aprovados**, com histórico versionado. A redação aprovada acrescenta este parágrafo no fim da seção **4. Finalidades do tratamento**.
+
+> Quando você usa o formulário de contato e suporte, tratamos nome, e-mail, assunto, mensagem e, quando informada, a rádio relacionada para responder à sua solicitação. Os dados são encaminhados pelo serviço de envio de e-mails Brevo à caixa de atendimento da A7 Rádios. As mensagens ficam nessa caixa de e-mail e o formulário não mantém uma cópia no banco de dados do portal.
+
 ## Atualização incremental 2.5.1
 
 O ZIP incremental traz as instruções de instalação e rollback em `ATUALIZACAO.md`. Confira o pacote no `release.json` distribuído junto dele. O `pnpm release` compara a atualização com os ZIPs definitivos da 2.5.0. Em worktree isolado, a variável `A7_RELEASE_BASE_DIR` pode apontar para a pasta que contém esses ZIPs.

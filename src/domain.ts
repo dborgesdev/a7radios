@@ -24,7 +24,7 @@ export type OwnRadio = {
 }
 export type Session = {
   authenticated: boolean; csrf: string; nonce?: string; registration: boolean;
-  user?: { id: number; name: string; canSubmit: boolean }
+  user?: { id: number; name: string; email?: string; canSubmit: boolean }
 }
 export type Page = { items: Radio[]; page: number; perPage: number; total: number; totalPages: number }
 export type Terms = { version: string; content: string; html?: string } | null

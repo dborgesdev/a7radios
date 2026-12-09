@@ -49,7 +49,7 @@ function render_route(): void {
         '/privacidade' => 'Privacidade | A7 Rádios',
     ];
     $route = $path === '/' ? '/' : rtrim($path, '/');
-    $is_owner = preg_match('#^/painel(?:/dados|/radios(?:/nova|/[0-9]+/editar)?)?$#D', $route);
+    $is_owner = preg_match('#^/painel(?:/dados|/suporte|/radios(?:/nova|/[0-9]+/editar)?)?$#D', $route);
     if (!isset($routes[$route]) && !$is_owner) return;
     redirect_portal_origin($path);
     $is_catalog = in_array($route, ['/', '/radios'], true);
@@ -226,6 +226,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
 <footer class="site-footer"><div class="shell footer-inner">
     <a href="/"><img src="/a7-logo.webp" width="212" height="45" alt="A7 Rádios On-Line"></a>
     <div><a href="/termos/">Termo de Responsabilidade</a><a href="/privacidade/">Política de Privacidade</a></div>
+    <div><strong>Fale conosco</strong> <a href="mailto:<?= esc_attr(CONTACT_EMAIL) ?>"><?= esc_html(CONTACT_EMAIL) ?></a></div>
     <small>© <?= esc_html(wp_date('Y')) ?> A7 Rádios On-Line</small>
     <a href="https://smartlocal.com.br" target="_blank" rel="noopener noreferrer">Desenvolvido por Douglas Borges - Smart Local</a>
 </div></footer>

@@ -16,7 +16,7 @@ RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
 RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
-RewriteRule ^(?:radio/[a-z0-9-]{1,180}/?|sitemap(?:-[0-9]+)?\.xml|robots\.txt|radios/?|favoritos/?|login/?|cadastro/?|confirmar-email/?|recuperar-senha/?|termos/?|privacidade/?|painel(?:/dados|/radios(?:/nova|/[0-9]+/editar)?)?/?)$ app/index.php [L]
+RewriteRule ^(?:radio/[a-z0-9-]{1,180}/?|sitemap(?:-[0-9]+)?\.xml|robots\.txt|radios/?|favoritos/?|login/?|cadastro/?|confirmar-email/?|recuperar-senha/?|termos/?|privacidade/?|painel(?:/dados|/suporte|/radios(?:/nova|/[0-9]+/editar)?)?/?)$ app/index.php [L]
 
 <FilesMatch "^[1-9][0-9]*-[a-f0-9]{48}\.png$">
   SetHandler none

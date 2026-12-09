@@ -43,7 +43,8 @@ function ajax_session(): void {
     $response = ['authenticated' => $user->exists(), 'csrf' => $csrf, 'registration' => registration_enabled()];
     if ($user->exists()) {
         $response['nonce'] = wp_create_nonce('wp_rest');
-        $response['user'] = ['id' => $user->ID, 'name' => $user->display_name, 'canSubmit' => current_user_can('a7r_submit')];
+        $response['user'] = ['id' => $user->ID, 'name' => $user->display_name, 'email' => $user->user_email,
+            'canSubmit' => current_user_can('a7r_submit')];
     }
     wp_send_json($response);
 }

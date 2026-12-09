@@ -11,6 +11,7 @@ import { ConfirmEmail } from './pages/ConfirmEmail'
 import { AccountProfile } from './pages/AccountProfile'
 import { Dashboard, OwnerLayout } from './pages/Owner'
 import { RadioForm } from './pages/RadioForm'
+import { OwnerSupport } from './pages/OwnerSupport'
 import { Legal } from './pages/Legal'
 import type { Radio } from './domain'
 
@@ -18,6 +19,7 @@ const routeTitles: Record<string, string> = {
   '/radios': 'Rádios', '/favoritos': 'Favoritos', '/login': 'Entrar', '/cadastro': 'Criar conta',
   '/recuperar-senha': 'Recuperar senha', '/painel': 'Minha conta', '/painel/radios/nova': 'Cadastrar Rádio',
   '/confirmar-email': 'Confirmar e-mail', '/painel/dados': 'Dados cadastrais',
+  '/painel/suporte': 'Central de suporte',
   '/termos': 'Termo de Responsabilidade', '/privacidade': 'Política de Privacidade',
 }
 
@@ -47,6 +49,7 @@ export function App({ initial }: { initial?: Radio }) {
     <Route path="/painel/" element={<OwnerLayout />}>
       <Route index element={<Dashboard />} />
       <Route path="dados/" element={<AccountProfile />} />
+      <Route path="suporte/" element={<OwnerSupport />} />
       <Route path="radios/" element={<Navigate to="/painel/" replace />} />
       <Route path="radios/nova/" element={<RadioForm />} />
       <Route path="radios/:id/editar/" element={<RadioForm />} />

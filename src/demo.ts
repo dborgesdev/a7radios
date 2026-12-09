@@ -53,7 +53,9 @@ export function demoRequest<T>(path: string): T {
         .includes(search),
   );
   const response =
-    route === "/categories"
+    route === "/contact"
+      ? { sent: true }
+      : route === "/categories"
       ? categories
       : route === "/discovery"
         ? { latest: radios, suggested: [...radios].reverse() }

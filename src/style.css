@@ -31,7 +31,7 @@ p + p { margin-top: .6rem; }
 .header-search { margin-left: auto; border: 1px solid var(--line); display: flex; align-items: center; gap: .45rem; border-radius: 30px; padding: 0 .85rem; color: var(--muted); }
 .header-search input { width: min(19vw, 205px); min-height: 44px; background: transparent; font-size: .88rem; }
 :is(.header-search, .hero-search label, .catalog-search) input:focus { outline: none; }
-:is(.header-search, .hero-search label, .catalog-search):focus-within { outline: 2px solid #ff9ba5; outline-offset: 2px; }
+:is(.header-search, .hero-search label, .catalog-search):focus-within { outline: 2px solid var(--red); outline-offset: 2px; box-shadow: 0 0 0 2px white; }
 .account { border: 1px solid var(--line); border-radius: 30px; padding: 0 .9rem; }
 .mobile-menu { display: none !important; }
 .demo-notice { font-size: .86rem; text-align: center; padding: .4rem; background: #f9e7e3; color: #8d2531; font-weight: 650; }
