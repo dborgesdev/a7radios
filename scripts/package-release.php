@@ -130,6 +130,35 @@ function incremental_260(string $staging, string $output, array $plugin, array $
     return $name;
 }
 
+function incremental_280(string $staging, string $output, array $plugin, array $frontend): string
+{
+    // Version 2.7.1 changed only the frontend entrypoint and its hashed assets.
+    $base = getenv('A7_RELEASE_BASE_DIR') ?: 'release/definitivos/2.7.0';
+    $plugin = changed_files($plugin, "$base/a7-radios-wordpress-2.7.0.zip",
+        '55309f118082992595d0668b799f4a653c25cbe5a4422b855d01f8976203033a', true);
+    $changed = changed_files($frontend, "$base/a7-radios-frontend-2.7.0.zip",
+        '729fc4a3e7efd56b035032b2ed2b9e76f51170f09250296ee4bbef72302724ec');
+    $entry = json_decode(file_get_contents($frontend['.vite/manifest.json']), true, 512, JSON_THROW_ON_ERROR)['index.html'];
+    $expectedFrontend = ['index.html', '.vite/manifest.json', $entry['file'], ...$entry['css']];
+    $expectedPlugin = ['a7-radios/a7-radios.php', 'a7-radios/public.php', 'a7-radios/home-faq.json'];
+    if (array_diff(array_keys($changed), $expectedFrontend) || array_diff($expectedFrontend, array_keys($changed))
+        || array_diff(array_keys($plugin), $expectedPlugin) || array_diff($expectedPlugin, array_keys($plugin))) {
+        throw new RuntimeException('Inventário incremental da atualização 2.8.0 divergente.');
+    }
+    $payload = ['ATUALIZACAO.md' => 'docs/hostinger-incremental-2.8.0.md'];
+    foreach ($changed as $path => $file) $payload['public_html/' . $path] = $file;
+    foreach ($plugin as $path => $file) $payload['public_html/app/wp-content/plugins/' . $path] = $file;
+    ksort($payload);
+    $checksums = '';
+    foreach ($payload as $path => $file) $checksums .= hash_file('sha256', $file) . "  $path\n";
+    if (file_put_contents("$staging/SHA256SUMS.txt", $checksums) === false) {
+        throw new RuntimeException('Falha ao gravar checksums incrementais.');
+    }
+    $name = 'a7-radios-hostinger-incremental-2.7.1-para-2.8.0.zip';
+    archive("$output/$name", $payload + ['SHA256SUMS.txt' => "$staging/SHA256SUMS.txt"]);
+    return $name;
+}
+
 try {
     $staging = realpath($argv[1] ?? '');
     $local = realpath('.local');
@@ -213,6 +242,7 @@ try {
         $packages = [$wordpress, $frontend, $hostinger];
         if ($version === '2.5.1') $packages[] = incremental_251($staging, $output, $plugin, $files);
         if ($version === '2.6.0') $packages[] = incremental_260($staging, $output, $plugin, $files);
+        if ($version === '2.8.0') $packages[] = incremental_280($staging, $output, $plugin, $files);
     }
     $manifest['sha256'] = [];
     foreach ($packages as $name) {

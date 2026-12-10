@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api'
 import { AuthFrame } from '../components/AuthFrame'
 import { PasswordField, passwordError } from '../components/PasswordField'
+import { TutorialLink } from '../components/TutorialDialog'
 import { useAuth } from '../auth'
 
 const titles = { login: 'Entrar', register: 'Criar conta', recover: 'Recuperar senha', reset: 'Redefinir senha', resend: 'Reenviar confirmação' }
@@ -92,5 +93,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' | 'recover' | 'r
       {mode === 'login' && <><Link className="button secondary" to="/cadastro/">Criar conta</Link><Link className="button secondary" to="/recuperar-senha/">Esqueci minha senha</Link>
         <Link className="button secondary" to="/confirmar-email/">Reenviar confirmação</Link></>}
     </div>
+    {(mode === 'login' || mode === 'register') && <TutorialLink tutorial="account" />}
   </AuthFrame>
 }

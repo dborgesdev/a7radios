@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-d
 import { useApi } from '../api'
 import { Empty, RadioCards } from '../components/RadioCards'
 import { RadioShelf } from '../components/RadioShelf'
+import { HomeFaq } from '../components/HomeFaq'
 import type { Category, Radio } from '../domain'
 
 export function Home() {
@@ -61,5 +62,6 @@ export function Home() {
         <div className="suggestions-action"><Link className="button primary" to="/radios/">Ver todas as rádios</Link></div>
       </section>}
     </div>
+    <HomeFaq />
   </>
 }
