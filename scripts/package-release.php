@@ -156,10 +156,11 @@ try {
         $files[substr($file, strlen($prefix))] = $file;
     }
     $header = file_get_contents($files['a7-radios/a7-radios.php']);
-    if (!preg_match('/^ \* Version: ([\d.]+)\s*$/m', $header, $match) || $match[1] !== $version) {
+    $footerOnly = $version === '2.7.1';
+    if (!preg_match('/^ \* Version: ([\d.]+)\s*$/m', $header, $match) || $match[1] !== ($footerOnly ? '2.7.0' : $version)) {
         throw new RuntimeException('Versão do ZIP diverge do cabeçalho do plugin.');
     }
-    archive("$output/$wordpress", $files);
+    if (!$footerOnly) archive("$output/$wordpress", $files);
     $plugin = $files;
 
     $files = [];
@@ -173,27 +174,47 @@ try {
     if (!isset($files['index.html'], $files['.vite/manifest.json'])) {
         throw new RuntimeException('Frontend sem HTML ou manifesto.');
     }
-    archive("$output/$frontend", $files);
+    if ($footerOnly) {
+        $base = getenv('A7_RELEASE_BASE_DIR') ?: 'release/definitivos/2.7.0';
+        $changed = changed_files($files, "$base/a7-radios-frontend-2.7.0.zip",
+            '729fc4a3e7efd56b035032b2ed2b9e76f51170f09250296ee4bbef72302724ec');
+        $entry = json_decode(file_get_contents($files['.vite/manifest.json']), true, 512, JSON_THROW_ON_ERROR)['index.html'];
+        $expected = ['index.html', '.vite/manifest.json', $entry['file'], ...$entry['css']];
+        if (array_diff(array_keys($changed), $expected) || array_diff($expected, array_keys($changed))) {
+            throw new RuntimeException('Inventário incremental do frontend 2.7.1 divergente.');
+        }
+        $name = 'a7-radios-hostinger-incremental-frontend-2.7.1.zip';
+        $payload = ['ATUALIZACAO.md' => 'docs/hostinger-incremental-2.7.1.md'];
+        foreach ($changed as $path => $file) $payload['public_html/' . $path] = $file;
+        ksort($payload);
+        $checksums = '';
+        foreach ($payload as $path => $file) $checksums .= hash_file('sha256', $file) . "  $path\n";
+        if (file_put_contents("$staging/SHA256SUMS.txt", $checksums) === false) throw new RuntimeException('Falha ao gravar checksums incrementais.');
+        archive("$output/$name", $payload + ['SHA256SUMS.txt' => "$staging/SHA256SUMS.txt"]);
+        $packages = [$name];
+    } else {
+        archive("$output/$frontend", $files);
 
-    $instructions = "A7 Rádios On-Line $version\nCommit: {$manifest['commit']}\n\n"
-        . "Siga a ordem de instalação, migração e rollback em HOSTINGER.md.\n"
-        . "Mescle as regras de htaccess-raiz.txt na raiz. Preserve /app/.htaccess.\n"
-        . "Use os dois pacotes internos da mesma versão. Confira release.json distribuído com este ZIP.\n";
-    if (file_put_contents("$staging/ATUALIZACAO.txt", $instructions) === false) {
-        throw new RuntimeException('Falha ao gravar instruções.');
+        $instructions = "A7 Rádios On-Line $version\nCommit: {$manifest['commit']}\n\n"
+            . "Siga a ordem de instalação, migração e rollback em HOSTINGER.md.\n"
+            . "Mescle as regras de htaccess-raiz.txt na raiz. Preserve /app/.htaccess.\n"
+            . "Use os dois pacotes internos da mesma versão. Confira release.json distribuído com este ZIP.\n";
+        if (file_put_contents("$staging/ATUALIZACAO.txt", $instructions) === false) {
+            throw new RuntimeException('Falha ao gravar instruções.');
+        }
+        archive("$output/$hostinger", [
+            $wordpress => "$output/$wordpress",
+            $frontend => "$output/$frontend",
+            'ATUALIZACAO.txt' => "$staging/ATUALIZACAO.txt",
+            'HOSTINGER.md' => 'docs/hostinger.md',
+            'htaccess-raiz.txt' => 'dist/.htaccess',
+        ] + ($version === '2.6.0' ? ['POLITICA-DE-PRIVACIDADE.md' => 'docs/politica-de-privacidade.md'] : []));
+
+        $packages = [$wordpress, $frontend, $hostinger];
+        if ($version === '2.5.1') $packages[] = incremental_251($staging, $output, $plugin, $files);
+        if ($version === '2.6.0') $packages[] = incremental_260($staging, $output, $plugin, $files);
     }
-    archive("$output/$hostinger", [
-        $wordpress => "$output/$wordpress",
-        $frontend => "$output/$frontend",
-        'ATUALIZACAO.txt' => "$staging/ATUALIZACAO.txt",
-        'HOSTINGER.md' => 'docs/hostinger.md',
-        'htaccess-raiz.txt' => 'dist/.htaccess',
-    ] + ($version === '2.6.0' ? ['POLITICA-DE-PRIVACIDADE.md' => 'docs/politica-de-privacidade.md'] : []));
-
     $manifest['sha256'] = [];
-    $packages = [$wordpress, $frontend, $hostinger];
-    if ($version === '2.5.1') $packages[] = incremental_251($staging, $output, $plugin, $files);
-    if ($version === '2.6.0') $packages[] = incremental_260($staging, $output, $plugin, $files);
     foreach ($packages as $name) {
         $manifest['sha256'][$name] = hash_file('sha256', "$output/$name");
     }
