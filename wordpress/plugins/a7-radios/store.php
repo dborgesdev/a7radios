@@ -192,8 +192,9 @@ function submission_row(int $owner, string $key): ?array {
     return $wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE owner = %d AND submission_key = %s", $owner, $key), ARRAY_A);
 }
 
-function change_radio(array $row, array $data, array $columns): bool {
-    $save = static fn() => save_radio_state($row, $data, $columns);
+function change_radio(array $row, array $data, array $columns, ?array $mail = null): bool {
+    $save = $mail === null ? static fn() => save_radio_state($row, $data, $columns)
+        : static fn() => save_radio_with_mail($row, $data, $columns, $mail);
     if (!static_media_enabled()) return $save();
 
     $id = (int) $row['id'];
@@ -211,6 +212,20 @@ function change_radio(array $row, array $data, array $columns): bool {
         }
         return $saved;
     });
+}
+
+function save_radio_with_mail(array $row, array $data, array $columns, array $mail): bool {
+    global $wpdb;
+    $options = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($wpdb->options)));
+    if (strcasecmp($options->Engine ?? '', 'InnoDB') !== 0 || false === $wpdb->query('START TRANSACTION')) return false;
+    $committed = false;
+    try {
+        $committed = save_radio_state($row, $data, $columns) && store_moderation_mail($mail)
+            && false !== $wpdb->query('COMMIT');
+        return $committed;
+    } finally {
+        if (!$committed) $wpdb->query('ROLLBACK');
+    }
 }
 
 function save_radio_state(array $row, array $data, array $columns): bool {

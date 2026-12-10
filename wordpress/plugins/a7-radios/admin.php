@@ -7,6 +7,7 @@ function register_admin(): void {
     add_submenu_page('a7r', 'Categorias', 'Categorias', 'a7r_moderate', 'edit-tags.php?taxonomy=a7_radio_category&post_type=a7_radio');
     add_submenu_page('a7r', 'Documentos aprovados', 'Documentos aprovados', 'a7r_moderate', 'a7r-legal', __NAMESPACE__ . '\legal_page');
     add_submenu_page('a7r', 'Solicitações', 'Solicitações', 'a7r_moderate', 'a7r-requests', __NAMESPACE__ . '\requests_page');
+    add_submenu_page('a7r', 'Notificações de moderação', 'Notificações', 'a7r_moderate', 'a7r-moderation-mail', __NAMESPACE__ . '\moderation_mail_page');
     if (current_user_can('list_users')) add_submenu_page('a7r', 'Usuários', 'Usuários', 'list_users', 'users.php');
 }
 
@@ -147,6 +148,7 @@ function decide_action(): void {
 }
 
 function moderate(array $row, int $sequence, string $decision, string $reason, int $moderator, array $category = []): true|\WP_Error {
+    if ($decision === 'reject' && trim($reason) === '') return err('Informe o motivo da rejeição.', 422);
     $data = state($row);
     $revision = $data['revision'];
     $base = (int) $row['version'];
@@ -178,7 +180,13 @@ function moderate(array $row, int $sequence, string $decision, string $reason, i
         $data['history'][] = $data['revision'];
     }
     if ($decision === 'archive') $data['history'][] = ['id' => $sequence + 1, 'status' => 'archived'] + $record;
-    if (!change_radio($row, $data, $columns)) return err('A versão mudou ou não pôde ser gravada. Reabra a fila.', 409);
+    $mail = null;
+    if ($decision !== 'archive') {
+        $kind = ($base ? 'change' : 'registration') . ($decision === 'approve' ? '-approved' : '-rejected');
+        $mail = moderation_mail_event($row, $kind, $reason, $revision['fields']['name'], $columns['slug'] ?? $row['slug']);
+    }
+    if (!change_radio($row, $data, $columns, $mail)) return err('A versão mudou ou não pôde ser gravada. Reabra a fila.', 409);
+    if ($mail) send_moderation_mail($mail['key']);
     return true;
 }
 
