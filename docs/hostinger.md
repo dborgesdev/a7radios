@@ -1,5 +1,17 @@
 # Homologação na Hostinger
 
+## Atualização 2.7.0 — notificações de moderação
+
+A atualização funcional está no plugin WordPress. Parta da instalação 2.6.0 e confira a versão instalada, o inventário do plugin e os checksums do pacote WordPress da nova versão. Faça backup do plugin e do banco atual. Em homologação, instale o plugin completo da 2.7.0 em `/app/wp-content/plugins/a7-radios/`. A instalação incremental usa o frontend e as regras Apache/LiteSpeed da 2.6.0. Confirme que as tabelas de rádios e de opções usam InnoDB.
+
+Mantenha o GoSMTP/Brevo com o remetente autorizado. Use uma conta de teste com endereço acessível e confirme separadamente o aceite pelo WordPress, o evento no Brevo e a chegada à caixa de destino. Confira o Reply-To `a7radios@gmail.com` ao responder. Exercite aprovação e rejeição de cadastro e de revisão, com motivo para rejeitar. Confira a URL pública após as aprovações, o painel nas rejeições e a preservação da versão pública quando uma revisão for rejeitada. Confira a exclusão administrativa com e sem motivo e o pedido de remoção do proprietário. O arquivamento do pedido não envia e-mail.
+
+Em homologação, simule uma falha de transporte. Confirme a decisão no catálogo ou no histórico e abra **A7 Rádios → Notificações**. Use **Tentar enviar notificação** depois de corrigir o transporte e confira que apenas um e-mail foi aceito. Para um envio de resultado indeterminado, consulte o registro do transporte antes de qualquer ação manual. Revalide o formulário público de contato e a recuperação de senha. A moderação não usa os limites do formulário de contato.
+
+Para rollback, restaure o plugin completo da 2.6.0 e mantenha o banco corrente, as mídias, o frontend e a configuração SMTP. A versão anterior ignora os registros de envio pendentes da 2.7.0. Ao reaplicar a atualização, revise em **Notificações** apenas os registros que ficaram pendentes. Decisões tomadas na 2.6.0 não geram e-mail retroativo.
+
+Para testar localmente, instale `scripts/local-mail-fixture.php` como mu-plugin no WordPress descartável com `WP_ENVIRONMENT_TYPE=local`. Use `A7_TEST_MODERATION_MAIL=1` na suíte `node scripts/test-local.mjs`. A captura grava destinatário, assunto, corpo e cabeçalhos em `mail/moderation.ndjson`, fora da raiz pública. Para forçar uma falha única no teste, inclua `[DEMO falha de moderação]` e um texto único no motivo da rejeição.
+
 ## Atualização 2.6.0 — contato e suporte por e-mail
 
 O formulário aparece no cabeçalho, no rodapé, no cadastro e na edição de rádios e em `/painel/suporte/`. O frontend usa `POST /app/wp-json/a7-radios/v1/contact` somente no envio. O plugin encaminha a mensagem a `a7radios@gmail.com` via `wp_mail()` e GoSMTP/Brevo, com o remetente da configuração existente e o endereço validado do solicitante como Reply-To. Cadastro, edição e suporte usam os dados da sessão. O plugin valida o nonce, a capability e a titularidade da rádio associada.

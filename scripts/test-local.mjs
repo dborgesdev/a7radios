@@ -286,6 +286,23 @@ async function decide(decision, expected, supplied, reason = 'Decisão DEMO loca
   }), expected)
 }
 
+const moderationMail = process.env.A7_TEST_MODERATION_MAIL === '1'
+async function capturedModeration(name, subject, to, parts) {
+  const log = await readFile(localDir + '/mail/moderation.ndjson', 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return ''
+    throw error
+  })
+  const messages = log.trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+    .filter(mail => mail.subject === subject && mail.message.includes(name))
+  assert.equal(messages.length, parts === null ? 0 : 1, subject)
+  if (parts === null) return
+  const [mail] = messages
+  assert.equal(mail.to, to)
+  assert.deepEqual(mail.headers, ['Content-Type: text/plain; charset=UTF-8', 'Reply-To: a7radios@gmail.com'])
+  assert.ok(mail.message.endsWith('Equipe A7 Rádios On-Line\nDo Brasil para o mundo\nhttps://a7radios.com.br/\na7radios@gmail.com'))
+  for (const part of parts) assert.ok(mail.message.includes(part), part)
+}
+
 const initialQueue = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=queue&s=' + radio.id), 200)
 const initialBulkNonce = initialQueue.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
 const initialSelection = [...initialQueue.matchAll(/name="selected\[\]" value="([^"]+)"/g)].find(([, value]) => value.startsWith(String(radio.id) + ':'))?.[1]
@@ -299,6 +316,7 @@ const bulkReportUrl = new URL(initialBulkResponse.headers.get('location'))
 const bulkReport = await verify(await admin.request(bulkReportUrl.pathname + bulkReportUrl.search), 200)
 assert.match(bulkReport, /Decisão registrada/)
 assert.match(bulkReport, /Rádio indisponível/)
+if (moderationMail) await capturedModeration(original, 'Sua rádio foi aprovada — A7 Rádios', newEmail, ['Olá, Novo Nome!', origin + page])
 console.log('OK moderação em lote com sucesso e falha parcial no mesmo envio')
 const seoResponse = await anon.request(page)
 assert.match(seoResponse.headers.get('x-robots-tag'), /noindex/)
@@ -410,7 +428,33 @@ await verify(await anon.request(rejectedImage.disk), 403)
 await verify(await anon.request(originalImage.publicPath, { method: 'HEAD' }), 200)
 assert.ok((await verify(await anon.request(page), 200)).includes('<h1>' + original + '</h1>'))
 const stale = await moderationForm()
-await decide('reject', 303, stale)
+await decide('reject', 422, stale, '')
+const rejectionReason = moderationMail ? '[DEMO falha de moderação] Ajuste ' + suffix : 'Decisão DEMO local'
+await decide('reject', 303, stale, rejectionReason)
+if (moderationMail) {
+  const subject = 'As alterações da sua rádio precisam de ajustes — A7 Rádios'
+  await capturedModeration(revised, subject, newEmail, null)
+  const reviewPath = '/app/wp-admin/admin.php?page=a7r&radio=' + radio.id
+  assert.match(await verify(await admin.request(reviewPath), 200), /problema de envio/)
+  const retryPage = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r-moderation-mail'), 200)
+  const key = 'a7r_moderation_mail_' + radio.id + '_' + stale.sequence
+  const retryForm = [...retryPage.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)]
+    .map(match => match[0]).find(markup => markup.includes('value="' + key + '"'))
+  assert.ok(retryForm && retryPage.includes('O envio falhou'))
+  const retryNonce = retryForm.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
+  const retryData = { action: 'a7r_retry_moderation_mail', record: key, _wpnonce: retryNonce, email: ownerB.email }
+  await verify(await ownerA.request('/app/wp-admin/admin-post.php', { method: 'POST', body: form(retryData) }), 403)
+  await verify(await admin.request('/app/wp-admin/admin-post.php', {
+    method: 'POST', body: form({ ...retryData, _wpnonce: 'invalid' }),
+  }), 403)
+  const retry = () => admin.request('/app/wp-admin/admin-post.php', {
+    method: 'POST', body: form(retryData),
+  })
+  const retries = await Promise.all([retry(), retry()])
+  assert.ok(retries.every(response => response.status === 303))
+  assert.equal(retries.filter(response => response.headers.get('location').endsWith('&mail=sent')).length, 1)
+  await capturedModeration(revised, subject, newEmail, [rejectionReason, origin + '/painel/'])
+}
 await verify(await anon.request(rejectedImage.api), 404)
 assert.ok((await verify(await anon.request(page), 200)).includes('<h1>' + original + '</h1>'))
 await revision(revised, true, platformLinks)
@@ -422,6 +466,7 @@ const decisions = await Promise.all([1, 2].map(() => admin.request('/app/wp-admi
   method: 'POST', body: form({ ...concurrent, decision: 'approve', reason: '' }),
 })))
 assert.deepEqual(decisions.map(response => response.status).sort(), [303, 409])
+if (moderationMail) await capturedModeration(revised, 'As alterações da sua rádio foram aprovadas — A7 Rádios', newEmail, [origin + page])
 await verify(await anon.request(replacementImage.publicPath, { method: 'HEAD' }), 200)
 await verify(await anon.request(rejectedImage.api), 404)
 await verify(await anon.request(originalImage.api), 404)
@@ -476,7 +521,8 @@ else {
   assert.match(removal.headers.get('cache-control'), /no-store/)
   await verify(removal, 201)
   await verify(await anon.request(page), 200)
-  await decideRequest('removal', 'Solicitante ' + suffix)
+  await decideRequest('removal', moderationMail ? 'Novo Nome' : 'Solicitante ' + suffix)
+  if (moderationMail) await capturedModeration(adminEdit.name, 'Sua rádio foi removida do A7 Rádios', newEmail, null)
   await verify(await anon.request(page), 404)
   await verify(await anon.request(replacementImage.api), 404)
   await verify(await anon.request(replacementImage.publicPath), 404)
@@ -486,13 +532,37 @@ else {
   const deleteSequence = deletion.match(/name="sequence" value="([^"]+)"/)?.[1]
   const deleteForm = { action: 'a7r_delete_radio', id: radio.id, sequence: deleteSequence, _wpnonce: deleteNonce }
   await verify(await admin.request('/app/wp-admin/admin-post.php', { method: 'POST', body: form(deleteForm) }), 422)
-  await verify(await admin.request('/app/wp-admin/admin-post.php', { method: 'POST', body: form({ ...deleteForm, confirmDelete: 1 }) }), 303)
+  const remove = () => admin.request('/app/wp-admin/admin-post.php', {
+    method: 'POST', body: form({ ...deleteForm, confirmDelete: 1, reason: 'Remoção administrativa DEMO' }),
+  })
+  await verify(await remove(), 303)
+  if (moderationMail) {
+    await verify(await remove(), 409)
+    await capturedModeration(adminEdit.name, 'Sua rádio foi removida do A7 Rádios', newEmail, ['Remoção administrativa DEMO'])
+  }
   await verify(await ownerA.request(privatePath, { headers }), 404)
   await verify(await anon.request(page), 404)
   assert.ok(!(await verify(await anon.request('/sitemap.xml'), 200)).includes(radio.slug))
   console.log('OK arquivamento e exclusão individual com confirmação, 404 e sitemap atualizado')
 }
 if (!process.env.A7_KEEP_DEMO) {
+  if (moderationMail) {
+    const name = 'Cadastro rejeitado DEMO ' + suffix
+    const upload = form({ ...fields, name, submissionKey: randomUUID() })
+    upload.set('image', logo, 'demo.png')
+    const rejected = await json(await ownerB.request(rest + '/me/radios', {
+      method: 'POST', headers: { 'X-WP-Nonce': ownerB.nonce }, body: upload,
+    }), 201)
+    const screen = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&radio=' + rejected.id), 200)
+    const _wpnonce = screen.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
+    const sequence = screen.match(/name="sequence" value="([^"]+)"/)?.[1]
+    await decide('reject', 303, { action: 'a7r_decide', id: rejected.id, _wpnonce, sequence }, 'Cadastro precisa de ajustes')
+    await capturedModeration(name, 'Seu cadastro de rádio precisa de ajustes — A7 Rádios', ownerB.email, [
+      'Cadastro precisa de ajustes', origin + '/painel/',
+    ])
+    await verify(await anon.request('/radio/' + rejected.slug + '/'), 404)
+    console.log('OK cinco notificações, destinatário atual, motivos, assinatura, falha recuperável e ausência de duplicatas')
+  }
   const category = 'Categoria DEMO ' + suffix
   const suggestion = rest + '/me/category-suggestions'
   const proposal = await json(await ownerB.request(suggestion, { method: 'POST', headers: { 'X-WP-Nonce': ownerB.nonce }, body: form({ name: category }) }), 201)

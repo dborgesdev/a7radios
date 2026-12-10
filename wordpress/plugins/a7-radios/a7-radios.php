@@ -2,7 +2,7 @@
 /**
  * Plugin Name: A7 Rádios On-Line
  * Description: Catálogo, proprietários, moderação e páginas públicas A7.
- * Version: 2.6.0
+ * Version: 2.7.0
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
@@ -16,6 +16,7 @@ require __DIR__ . '/media.php';
 require __DIR__ . '/public-media.php';
 require __DIR__ . '/metadata.php';
 require __DIR__ . '/contact.php';
+require __DIR__ . '/moderation-mail.php';
 require __DIR__ . '/api.php';
 require __DIR__ . '/admin.php';
 require __DIR__ . '/admin-catalog.php';

@@ -104,3 +104,9 @@ O endpoint de estatísticas utilizado no repositório Geração Vinil FM devolve
 A busca do catálogo exige que cada termo corresponda a pelo menos um campo da versão aprovada. A consulta usa uma collation que ignora caixa e acentos e reconhece as siglas e os nomes dos estados brasileiros. A relevância considera o nome completo, a frase parcial no nome e as correspondências por termo em nome, localização, categoria e descrição. Os filtros e a relevância são aplicados no banco antes da paginação. A consulta usa as projeções e o snapshot existentes, sem migração.
 
 A barra visual da rádio usa a mesma leitura do relógio que alimenta o cronômetro. O preenchimento tende a 99% com constante de 180 segundos de reprodução efetiva. Pausa e buffering congelam o valor, e parada, reconexão explícita ou troca de rádio zeram a sessão. A barra é decorativa e segue a preferência por movimento reduzido.
+
+## Notificações de moderação
+
+Aprovações e rejeições de cadastros e revisões, individuais ou em lote, e exclusões administrativas definitivas registram a intenção de envio na mesma transação da decisão. A chave é formada pelo ID da rádio e pela sequência consumida. A exclusão captura o titular e o nome antes de remover a rádio. Edição administrativa direta e arquivamento não criam intenção de envio.
+
+O plugin envia após o commit. Cada tentativa consulta o endereço atual da conta WordPress e usa `wp_mail()` em texto simples, com Reply-To institucional e o remetente do transporte configurado. Os registros são opções sem autoload e não guardam o endereço de destino nem o corpo renderizado. O aceite do transporte remove o registro. Uma falha explícita mantém o registro para nova tentativa autenticada no painel. Uma reserva atômica impede envios simultâneos. Se a execução for interrompida depois da reserva, o estado é tratado como indeterminado e requer conferência do transporte, pois o SMTP pode ter aceitado o e-mail.

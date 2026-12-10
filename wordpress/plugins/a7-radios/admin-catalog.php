@@ -32,6 +32,7 @@ function moderation_page(): void {
     if ($notice) delete_transient('a7r_bulk_' . get_current_user_id());
     ?>
     <div class="wrap a7r-admin"><h1>A7 Rádios</h1>
+    <?php moderation_mail_notice(); ?>
     <?php if ($id && ($_GET['saved'] ?? '') === '1'): ?><div class="notice notice-success"><p>Correções administrativas salvas.</p></div><?php endif; ?>
     <?php if ($notice): ?><div class="notice notice-info"><p><strong>Resultado da moderação em lote</strong></p><ul>
         <?php foreach ($notice as $line): ?><li><?= esc_html($line) ?></li><?php endforeach; ?>
@@ -82,7 +83,7 @@ function moderation_page(): void {
             <div class="a7r-bulk-tools">
                 <label>Ação em lote <select name="decision" required><option value="">Selecione</option>
                     <option value="approve">Aprovar</option><option value="reject">Rejeitar</option><option value="archive">Arquivar</option><?php if (can_delete_radio()): ?><option value="delete">Excluir rádio</option><?php endif; ?></select></label>
-                <label>Motivo para rejeitar ou arquivar <input name="reason" maxlength="500"></label>
+                <label>Motivo (obrigatório ao rejeitar ou arquivar) <input name="reason" maxlength="500"></label>
                 <label><input type="checkbox" name="confirmArchive" value="1"> Confirmo o arquivamento</label>
                 <?php if (can_delete_radio()): ?><label><input type="checkbox" name="confirmDelete" value="1"> Confirmo a exclusão definitiva</label><?php endif; ?>
                 <button class="button button-primary" <?= !$rows ? 'disabled' : '' ?>>Aplicar</button>
@@ -140,7 +141,7 @@ function bulk_action(): void {
             continue;
         }
         $row = row_by_id((int) $match[1]);
-        $result = $decision === 'delete' ? delete_radio((int) $match[1], (int) $match[2])
+        $result = $decision === 'delete' ? delete_radio((int) $match[1], (int) $match[2], $reason)
             : ($row ? moderate($row, (int) $match[2], $decision, $reason, get_current_user_id()) : err('Rádio indisponível.', 404));
         $results[] = 'Rádio #' . $match[1] . ' · ' . (is_wp_error($result) ? $result->get_error_message() : 'Decisão registrada.');
     }
