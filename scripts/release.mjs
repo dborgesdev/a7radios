@@ -64,8 +64,9 @@ async function release() {
   const pluginVersion = /^ \* Version: (\d+\.\d+\.\d+)\s*$/m.exec(read(plugin + '/a7-radios.php'))?.[1]
   if (!pluginVersion) throw new Error('O cabeçalho do plugin deve declarar uma versão numérica X.Y.Z.')
   const version = JSON.parse(read('package.json')).version
-  const footerOnly = version === '2.7.1' && pluginVersion === '2.7.0'
-  if (version !== pluginVersion && !footerOnly) throw new Error('Versão do frontend diverge do plugin.')
+  const expectedPlugin = { '2.7.1': '2.7.0', '2.8.1': '2.8.0' }[version]
+  const frontendOnly = expectedPlugin !== undefined && pluginVersion === expectedPlugin
+  if ((expectedPlugin ?? version) !== pluginVersion) throw new Error('Versão do frontend diverge do plugin.')
   const source = verifySource(git, version)
   const destination = join(root, 'release', 'definitivos', version)
   if (existsSync(destination)) throw new Error('Já existe um conjunto definitivo para esta versão.')
@@ -80,7 +81,7 @@ async function release() {
   }
 
   const origin = process.env.A7_TEST_ORIGIN ?? ''
-  if (!footerOnly && !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin)) {
+  if (!frontendOnly && !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin)) {
     throw new Error('Configure A7_TEST_ORIGIN para o WordPress local descartável da suíte de integração.')
   }
 
@@ -113,7 +114,7 @@ async function release() {
   }
   if (read('dist/.htaccess') !== read('public/.htaccess')) throw new Error('Regras Apache do build divergem da fonte.')
 
-  if (!footerOnly) {
+  if (!frontendOnly) {
     for (const file of pluginFiles) {
       const installed = join(root, process.env.A7_TEST_LOCAL_DIR ?? '.local',
         'www/app/wp-content/plugins/a7-radios', file.slice(plugin.length + 1))

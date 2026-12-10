@@ -185,11 +185,14 @@ try {
         $files[substr($file, strlen($prefix))] = $file;
     }
     $header = file_get_contents($files['a7-radios/a7-radios.php']);
-    $footerOnly = $version === '2.7.1';
-    if (!preg_match('/^ \* Version: ([\d.]+)\s*$/m', $header, $match) || $match[1] !== ($footerOnly ? '2.7.0' : $version)) {
+    $frontendBase = [
+        '2.7.1' => ['2.7.0', '729fc4a3e7efd56b035032b2ed2b9e76f51170f09250296ee4bbef72302724ec'],
+        '2.8.1' => ['2.8.0', '215ecedf85aaf7f63dfb4bcafcdfe973b476e7109274e1f6018c6b44777e76b1'],
+    ][$version] ?? null;
+    if (!preg_match('/^ \* Version: ([\d.]+)\s*$/m', $header, $match) || $match[1] !== ($frontendBase[0] ?? $version)) {
         throw new RuntimeException('Versão do ZIP diverge do cabeçalho do plugin.');
     }
-    if (!$footerOnly) archive("$output/$wordpress", $files);
+    if (!$frontendBase) archive("$output/$wordpress", $files);
     $plugin = $files;
 
     $files = [];
@@ -203,17 +206,17 @@ try {
     if (!isset($files['index.html'], $files['.vite/manifest.json'])) {
         throw new RuntimeException('Frontend sem HTML ou manifesto.');
     }
-    if ($footerOnly) {
-        $base = getenv('A7_RELEASE_BASE_DIR') ?: 'release/definitivos/2.7.0';
-        $changed = changed_files($files, "$base/a7-radios-frontend-2.7.0.zip",
-            '729fc4a3e7efd56b035032b2ed2b9e76f51170f09250296ee4bbef72302724ec');
+    if ($frontendBase) {
+        [$baseVersion, $baseHash] = $frontendBase;
+        $base = getenv('A7_RELEASE_BASE_DIR') ?: "release/definitivos/$baseVersion";
+        $changed = changed_files($files, "$base/a7-radios-frontend-$baseVersion.zip", $baseHash);
         $entry = json_decode(file_get_contents($files['.vite/manifest.json']), true, 512, JSON_THROW_ON_ERROR)['index.html'];
         $expected = ['index.html', '.vite/manifest.json', $entry['file'], ...$entry['css']];
         if (array_diff(array_keys($changed), $expected) || array_diff($expected, array_keys($changed))) {
-            throw new RuntimeException('Inventário incremental do frontend 2.7.1 divergente.');
+            throw new RuntimeException("Inventário incremental do frontend $version divergente.");
         }
-        $name = 'a7-radios-hostinger-incremental-frontend-2.7.1.zip';
-        $payload = ['ATUALIZACAO.md' => 'docs/hostinger-incremental-2.7.1.md'];
+        $name = "a7-radios-hostinger-incremental-frontend-$version.zip";
+        $payload = ['ATUALIZACAO.md' => "docs/hostinger-incremental-$version.md"];
         foreach ($changed as $path => $file) $payload['public_html/' . $path] = $file;
         ksort($payload);
         $checksums = '';

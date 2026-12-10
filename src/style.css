@@ -277,6 +277,9 @@ body:has(.player-bar) .site-footer { padding-bottom: 7rem; }
 }
 .tutorial-heading h2 { font-size: clamp(1.125rem, 3vw, 1.6rem); }
 .tutorial-dialog .tutorial-heading { align-items: center; }
+@media (width < 40rem) {
+  .tutorial-heading h2 { min-block-size: 2lh; }
+}
 .tutorial-video {
   display: grid;
   place-items: center;
