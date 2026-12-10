@@ -5,6 +5,7 @@ import { tutorials, videoUrl, type TutorialId } from '../tutorials'
 import { loadVimeo } from '../vimeo'
 
 const desktopLayout = '(width >= 64rem)'
+const videoAspectRatios = { desktop: 16 / 9, mobile: 6 / 13 }
 const videoLoadTimeout = 15000
 
 export function TutorialLink({ tutorial, label, onOpen }: {
@@ -51,7 +52,8 @@ export function TutorialContent({ tutorial, headingId, onClose }: {
   const [desktop, setDesktop] = useState(() => window.matchMedia(desktopLayout).matches)
   const [attempt, setAttempt] = useState(0)
   const progress = useRef(0)
-  const variant = desktop ? definition.desktop : definition.mobile
+  const layout = desktop ? 'desktop' : 'mobile'
+  const variant = definition[layout]
 
   useEffect(() => {
     const media = window.matchMedia(desktopLayout)
@@ -75,13 +77,14 @@ export function TutorialContent({ tutorial, headingId, onClose }: {
       </button>
     </header>
     <TutorialVideo key={variant.id + '-' + attempt} title={definition.title} variant={variant}
-      progress={progress} onRetry={() => setAttempt(current => current + 1)} />
+      aspectRatio={videoAspectRatios[layout]} progress={progress} onRetry={() => setAttempt(current => current + 1)} />
   </>
 }
 
-function TutorialVideo({ title, variant, progress, onRetry }: {
+function TutorialVideo({ title, variant, aspectRatio, progress, onRetry }: {
   title: string
   variant: (typeof tutorials)[TutorialId]['desktop' | 'mobile']
+  aspectRatio: number
   progress: RefObject<number>
   onRetry: () => void
 }) {
@@ -130,7 +133,7 @@ function TutorialVideo({ title, variant, progress, onRetry }: {
 
   return <>
     <div className="tutorial-video"
-      style={{ '--video-ratio': variant.width / variant.height } as CSSProperties}>
+      style={{ '--video-ratio': aspectRatio } as CSSProperties}>
       {state !== 'failed' && <iframe ref={frame} src={url} title={title} allow="encrypted-media; fullscreen; picture-in-picture"
         allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
       {state === 'failed' && <p role="alert">Não foi possível carregar o vídeo.</p>}

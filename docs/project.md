@@ -44,7 +44,7 @@ Logo A7 Rádios; menu: **Início**, **Rádios**, **Categorias** (navegação/ân
 
 **Tutoriais e FAQ (2.8.0).** O FAQ encerra a Home. O texto em `wordpress/plugins/a7-radios/home-faq.json` alimenta o HTML inicial do WordPress e o accordion React. Distribua esse arquivo junto ao `public.php` correspondente.
 
-Os IDs, hashes, títulos e proporções ficam em `src/tutorials.ts`. Para substituir um vídeo, atualize o ID e o hash da versão correspondente e ajuste largura e altura se a proporção mudar. Em seguida, valide a reprodução e a permissão de incorporação no domínio. A partir de 64 rem, ambos usam 16:9. Abaixo desse breakpoint, o tutorial de conta usa 6:13 e o de rádio usa 4:3. O iframe e o SDK só são solicitados ao abrir um tutorial. Ao cruzar o breakpoint, o player tenta restaurar a posição percentual no outro vídeo e aguarda uma nova ação de reprodução.
+Os IDs, hashes e títulos ficam em `src/tutorials.ts`. Para substituir um vídeo, atualize o ID e o hash da versão correspondente e valide a reprodução e a permissão de incorporação no domínio. O modal compartilhado em `src/components/TutorialDialog.tsx` usa a mesma proporção para ambos os tutoriais. A partir de 64 rem, usa 16:9 (56,25%). Abaixo desse breakpoint, usa 6:13 (216,67%). O iframe e o SDK só são solicitados ao abrir um tutorial. Ao cruzar o breakpoint, o player tenta restaurar a posição percentual no outro vídeo e aguarda uma nova ação de reprodução.
 
 O tutorial de conta aparece no login, no cadastro, no Fale conosco para visitantes e no FAQ. O de rádio aparece no Fale conosco, na ação de cadastro do painel que também reúne a listagem, no formulário de nova rádio, na Central de suporte e no FAQ.
 
