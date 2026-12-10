@@ -264,6 +264,7 @@ body:has(.player-bar) .site-footer { padding-bottom: 7rem; }
   cursor: pointer;
 }
 .tutorial-link:hover { color: var(--ink); }
+.page-hero-account .page-hero-title .tutorial-link { color: white; }
 .tutorial-link svg { flex: none; }
 .tutorial-link:focus-visible, .faq-list summary:focus-visible { outline-offset: 2px; }
 

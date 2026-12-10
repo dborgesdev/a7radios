@@ -188,6 +188,8 @@ try {
     $frontendBase = [
         '2.7.1' => ['2.7.0', '729fc4a3e7efd56b035032b2ed2b9e76f51170f09250296ee4bbef72302724ec'],
         '2.8.1' => ['2.8.0', '215ecedf85aaf7f63dfb4bcafcdfe973b476e7109274e1f6018c6b44777e76b1'],
+        // The 2.8.1 incremental replaced only the entrypoint and its hashed assets.
+        '2.8.2' => ['2.8.0', '215ecedf85aaf7f63dfb4bcafcdfe973b476e7109274e1f6018c6b44777e76b1'],
     ][$version] ?? null;
     if (!preg_match('/^ \* Version: ([\d.]+)\s*$/m', $header, $match) || $match[1] !== ($frontendBase[0] ?? $version)) {
         throw new RuntimeException('Versão do ZIP diverge do cabeçalho do plugin.');
