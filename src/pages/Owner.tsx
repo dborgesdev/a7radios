@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { OwnerRadioImage } from '../components/OwnerRadioImage'
 import { PageHero } from '../components/PageHero'
 import { Empty } from '../components/RadioCards'
+import { TutorialLink } from '../components/TutorialDialog'
 import { locationLabel, radioPath, statusLabel, type OwnRadio, type Status } from '../domain'
 
 export type OwnerOutlet = { radios: ReturnType<typeof useApi<OwnRadio[]>> }
@@ -40,7 +41,10 @@ export function Dashboard() {
   return <>
     <PageHero variant="account" eyebrow="Minha conta" title={'Olá, ' + (value?.user?.name ?? '')}
       description="Acompanhe publicações, propostas e decisões das suas emissoras."
-      action={<Link className="button primary" to="/painel/radios/nova/"><Plus size={18} /> Cadastrar Rádio</Link>}>
+      action={<div className="flex flex-wrap items-center gap-3">
+        <Link className="button primary" to="/painel/radios/nova/"><Plus size={18} /> Cadastrar Rádio</Link>
+        <TutorialLink tutorial="radio" />
+      </div>}>
       {result.loading && <p role="status">Carregando indicadores…</p>}
       {result.error && <p role="alert">{result.error}</p>}
       {result.data && <div className="account-metrics">

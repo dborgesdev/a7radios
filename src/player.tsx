@@ -39,6 +39,7 @@ type PlayerState = {
   enterRadio: (radio: Radio) => void;
   reconnect: (radio: Radio) => void;
   stop: () => void;
+  pause: () => void;
   volume: number;
   changeVolume: (value: number) => void;
 };
@@ -148,6 +149,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         },
         reconnect: (next) => play(next, false, true),
         stop,
+        pause: () => {
+          const element = audio.current;
+          if (!element || element.paused) return;
+          ++generation.current;
+          element.pause();
+          clearMetadata();
+          transition("paused");
+        },
         volume,
         changeVolume: (value) => {
           if (audio.current) audio.current.volume = value;
@@ -222,6 +231,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       {children}
     </Player.Provider>
   );
+}
+
+export function usePauseRadio() {
+  return useContext(Player)?.pause;
 }
 
 export function useRadioRoutePlayback(radio?: Radio) {

@@ -209,6 +209,7 @@ function html_page(string $title, string $description, ?string $canonical, bool 
         <div class="hero-categories"><a href="/radios/">Todas as categorias</a></div>
     </div></section>
     <div class="shell page"><?php radio_links(); ?></div>
+    <?php home_faq(); ?>
 <?php else: ?>
     <div class="shell page"><h1><?= esc_html($route === '/' ? 'Do Brasil para o mundo' : $body_title) ?></h1>
     <?php if ($status === 404 || in_array($route, ['/', '/radios'], true)): ?>
@@ -236,6 +237,28 @@ function html_page(string $title, string $description, ?string $canonical, bool 
 </body></html>
     <?php
     exit;
+}
+
+function home_faq(): void {
+    $faq = json_decode(file_get_contents(__DIR__ . '/home-faq.json') ?: '', true);
+    if (!$faq) return;
+    ?>
+    <section class="home-faq" aria-labelledby="faq-title"><div class="shell">
+        <header class="text-center">
+            <p class="eyebrow justify-center"><?= esc_html($faq['eyebrow']) ?></p>
+            <h2 id="faq-title"><?= esc_html($faq['title']) ?></h2>
+            <p class="muted"><?= esc_html($faq['intro']) ?></p>
+        </header>
+        <div class="faq-list mx-auto max-w-3xl">
+            <?php foreach ($faq['items'] as $item): ?>
+            <details>
+                <summary><?= esc_html($item['question']) ?><span class="faq-expand" aria-hidden="true">+</span><span class="faq-collapse" aria-hidden="true">−</span></summary>
+                <div class="faq-answer"><p><?= esc_html($item['answer']) ?></p></div>
+            </details>
+            <?php endforeach; ?>
+        </div>
+    </div></section>
+    <?php
 }
 
 function script_json(array $data): string {

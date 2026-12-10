@@ -41,6 +41,15 @@ Usar slugs únicos, estáveis e reservados para rádio. Mudanças de nome não d
 Logo A7 Rádios; menu: **Início**, **Rádios**, **Categorias** (navegação/âncoras funcional conforme layout); busca “Buscar rádio ou categoria”; link **Favoritos**; **Entrar** ou menu do proprietário autenticado. Navegação móvel compacta. Header fixo com contraste adequado e sem sobreposição.
 
 ### Home
+
+**Tutoriais e FAQ (2.8.0).** O FAQ encerra a Home. O texto em `wordpress/plugins/a7-radios/home-faq.json` alimenta o HTML inicial do WordPress e o accordion React. Distribua esse arquivo junto ao `public.php` correspondente.
+
+Os IDs, hashes, títulos e proporções ficam em `src/tutorials.ts`. Para substituir um vídeo, atualize o ID e o hash da versão correspondente e ajuste largura e altura se a proporção mudar. Em seguida, valide a reprodução e a permissão de incorporação no domínio. A partir de 64 rem, ambos usam 16:9. Abaixo desse breakpoint, o tutorial de conta usa 6:13 e o de rádio usa 4:3. O iframe e o SDK só são solicitados ao abrir um tutorial. Ao cruzar o breakpoint, o player tenta restaurar a posição percentual no outro vídeo e aguarda uma nova ação de reprodução.
+
+O tutorial de conta aparece no login, no cadastro, no Fale conosco para visitantes e no FAQ. O de rádio aparece no Fale conosco, na ação de cadastro do painel que também reúne a listagem, no formulário de nova rádio, na Central de suporte e no FAQ.
+
+O parágrafo aprovado para a seção 7 da Política de Privacidade está no [guia incremental da versão 2.8.0](hostinger-incremental-2.8.0.md). Aplique-o sobre a versão vigente no WordPress.
+
 Hero com marca e slogan **“Do Brasil para o mundo”**, apoio factual **“Encontre rádios online e ouça suas emissoras favoritas em um só lugar.”** e CTA **“Explorar rádios”**. Seções **“Adicionadas recentemente”** (até 10 últimas aprovadas), **“Sugestões para você”** (aprovadas embaralhadas sem alegar personalização), **“Explore por categoria”**. Seções são condicionadas a dados reais: estado vazio contextual útil; não criar rádios, audiência ou testemunhos falsos para simular catálogo vivo. Catálogo com cards de imagem quadrada, nome, categoria, localização se disponível e ação **“Ouvir rádio”**. Favoritos armazenados no navegador (localStorage, salvo consentimento necessário), sem exigir cookies de rastreamento; não transmitir a terceiros. Notificar que favoritos são locais e podem se perder com limpeza do navegador.
 
 ### Página individual

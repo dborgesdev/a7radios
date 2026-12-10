@@ -7,6 +7,7 @@ import { AppLinkFields } from '../components/AppLinkFields'
 import { RemovalRequest } from '../components/RemovalRequest'
 import { ContactDialog, type ContactDialogHandle } from '../components/ContactDialog'
 import { PageHero } from '../components/PageHero'
+import { TutorialLink } from '../components/TutorialDialog'
 import { statusLabel, type Category, type OwnRadio, type Terms } from '../domain'
 
 const states = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
@@ -21,6 +22,7 @@ export function RadioForm() {
   const settings = useApi<{ terms: Terms; remoteImages: boolean }>('/me/submission-settings', value?.nonce)
   return <>
     <PageHero variant="editor" eyebrow="Minha conta" title={id ? 'Editar Rádio' : 'Cadastrar Rádio'}
+      afterTitle={!id && <TutorialLink tutorial="radio" />}
       description="Prepare as informações da emissora para análise da moderação." />
     {(existing.loading || categories.loading || settings.loading) ? <p role="status">Carregando formulário…</p> :
       (existing.error || categories.error || settings.error) ? <p role="alert">{existing.error || categories.error || settings.error}</p> :

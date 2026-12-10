@@ -1,0 +1,33 @@
+{
+  "eyebrow": "TIRE SUAS DÚVIDAS",
+  "title": "Perguntas frequentes",
+  "intro": "Saiba como utilizar o portal e cadastrar sua rádio.",
+  "items": [
+    {
+      "question": "Preciso criar uma conta para ouvir rádios?",
+      "answer": "Não. Você pode acessar o portal, escolher sua rádio favorita e ouvir a programação sem precisar criar uma conta."
+    },
+    {
+      "question": "Como criar uma conta na A7 Rádios?",
+      "answer": "Acesse a página de cadastro, informe seu nome, e-mail e senha e confirme seu endereço de e-mail para acessar o painel.",
+      "tutorial": "account"
+    },
+    {
+      "question": "Como cadastrar minha rádio?",
+      "answer": "Crie sua conta, acesse o painel do proprietário e preencha o formulário de cadastro com as informações da sua rádio. Após o envio, nossa equipe realizará a análise.",
+      "tutorial": "radio"
+    },
+    {
+      "question": "Quando minha rádio estará disponível no portal?",
+      "answer": "Sua rádio estará disponível após a análise e aprovação pela equipe do A7 Rádios."
+    },
+    {
+      "question": "Posso alterar os dados da minha rádio?",
+      "answer": "Sim. Acesse o painel do proprietário, selecione sua rádio e envie as alterações para análise."
+    },
+    {
+      "question": "Como entrar em contato com a equipe do A7 Rádios?",
+      "answer": "Utilize a opção Fale conosco no menu principal ou acesse a Central de suporte no painel do proprietário."
+    }
+  ]
+}

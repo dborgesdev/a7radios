@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, api } from '../api'
 import { useAuth } from '../auth'
 
@@ -19,7 +19,9 @@ export type ContactContext =
   | { origin: 'edit'; radio: RadioOption }
   | { origin: 'support'; radios: RadioOption[] }
 
-export function ContactForm({ context, headingId }: { context: ContactContext; headingId?: string }) {
+export function ContactForm({ context, headingId, afterHeading }: {
+  context: ContactContext; headingId?: string; afterHeading?: ReactNode
+}) {
   const { value } = useAuth()
   const owner = context.origin !== 'public'
   const user = owner ? value?.user : undefined
@@ -93,6 +95,7 @@ export function ContactForm({ context, headingId }: { context: ContactContext; h
 
   return <>
     <h2 id={headingId} tabIndex={-1}>Fale conosco</h2>
+    {afterHeading}
     <p className="muted">Envie sua mensagem para a equipe do A7 Rádios.</p>
     <div aria-live="polite">{busy && <span className="sr-only">Enviando mensagem…</span>}</div>
     {sent && <div ref={confirmation} tabIndex={-1} className="mt-4">
