@@ -64,7 +64,7 @@ async function release() {
   const pluginVersion = /^ \* Version: (\d+\.\d+\.\d+)\s*$/m.exec(read(plugin + '/a7-radios.php'))?.[1]
   if (!pluginVersion) throw new Error('O cabeçalho do plugin deve declarar uma versão numérica X.Y.Z.')
   const version = JSON.parse(read('package.json')).version
-  const expectedPlugin = { '2.7.1': '2.7.0', '2.8.1': '2.8.0' }[version]
+  const expectedPlugin = { '2.7.1': '2.7.0', '2.8.1': '2.8.0', '2.8.2': '2.8.0' }[version]
   const frontendOnly = expectedPlugin !== undefined && pluginVersion === expectedPlugin
   if ((expectedPlugin ?? version) !== pluginVersion) throw new Error('Versão do frontend diverge do plugin.')
   const source = verifySource(git, version)
