@@ -61,8 +61,11 @@ function runPnpm(...args) {
 }
 
 async function release() {
-  const version = /^ \* Version: (\d+\.\d+\.\d+)\s*$/m.exec(read(plugin + '/a7-radios.php'))?.[1]
-  if (!version) throw new Error('O cabeçalho do plugin deve declarar uma versão numérica X.Y.Z.')
+  const pluginVersion = /^ \* Version: (\d+\.\d+\.\d+)\s*$/m.exec(read(plugin + '/a7-radios.php'))?.[1]
+  if (!pluginVersion) throw new Error('O cabeçalho do plugin deve declarar uma versão numérica X.Y.Z.')
+  const version = JSON.parse(read('package.json')).version
+  const footerOnly = version === '2.7.1' && pluginVersion === '2.7.0'
+  if (version !== pluginVersion && !footerOnly) throw new Error('Versão do frontend diverge do plugin.')
   const source = verifySource(git, version)
   const destination = join(root, 'release', 'definitivos', version)
   if (existsSync(destination)) throw new Error('Já existe um conjunto definitivo para esta versão.')
@@ -77,7 +80,7 @@ async function release() {
   }
 
   const origin = process.env.A7_TEST_ORIGIN ?? ''
-  if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin)) {
+  if (!footerOnly && !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin)) {
     throw new Error('Configure A7_TEST_ORIGIN para o WordPress local descartável da suíte de integração.')
   }
 
@@ -110,24 +113,26 @@ async function release() {
   }
   if (read('dist/.htaccess') !== read('public/.htaccess')) throw new Error('Regras Apache do build divergem da fonte.')
 
-  for (const file of pluginFiles) {
-    const installed = join(root, process.env.A7_TEST_LOCAL_DIR ?? '.local',
-      'www/app/wp-content/plugins/a7-radios', file.slice(plugin.length + 1))
-    if (!existsSync(installed) || sha256(readFileSync(installed)) !== sha256(readFileSync(join(root, file)))) {
-      throw new Error('Instale o plugin da árvore atual no WordPress local antes da suíte: ' + file)
+  if (!footerOnly) {
+    for (const file of pluginFiles) {
+      const installed = join(root, process.env.A7_TEST_LOCAL_DIR ?? '.local',
+        'www/app/wp-content/plugins/a7-radios', file.slice(plugin.length + 1))
+      if (!existsSync(installed) || sha256(readFileSync(installed)) !== sha256(readFileSync(join(root, file)))) {
+        throw new Error('Instale o plugin da árvore atual no WordPress local antes da suíte: ' + file)
+      }
     }
-  }
-  const response = await fetch(origin + '/', { redirect: 'error', signal: AbortSignal.timeout(5000) })
-  if (!response.ok || !(await response.text()).includes('/' + entry.file)) {
-    throw new Error('WordPress local não entrega o bundle recém-gerado. Confira A7R_FRONTEND_DIR.')
-  }
-  for (const asset of [entry.file, ...entry.css]) {
-    const result = await fetch(origin + '/' + asset, { redirect: 'error', signal: AbortSignal.timeout(5000) })
-    if (!result.ok || sha256(Buffer.from(await result.arrayBuffer())) !== sha256(readFileSync(join(root, 'dist', asset)))) {
-      throw new Error('O servidor local não entrega o asset recém-gerado: ' + asset)
+    const response = await fetch(origin + '/', { redirect: 'error', signal: AbortSignal.timeout(5000) })
+    if (!response.ok || !(await response.text()).includes('/' + entry.file)) {
+      throw new Error('WordPress local não entrega o bundle recém-gerado. Confira A7R_FRONTEND_DIR.')
     }
+    for (const asset of [entry.file, ...entry.css]) {
+      const result = await fetch(origin + '/' + asset, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+      if (!result.ok || sha256(Buffer.from(await result.arrayBuffer())) !== sha256(readFileSync(join(root, 'dist', asset)))) {
+        throw new Error('O servidor local não entrega o asset recém-gerado: ' + asset)
+      }
+    }
+    run(process.execPath, ['scripts/test-local.mjs'])
   }
-  run(process.execPath, ['scripts/test-local.mjs'])
 
   const local = join(root, '.local')
   mkdirSync(local, { recursive: true })

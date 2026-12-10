@@ -117,6 +117,9 @@ textarea { resize: vertical; }
 .site-footer { border-top: 1px solid var(--line); background: white; padding: 1.5rem 0 2rem; }
 body:has(.player-bar) .site-footer { padding-bottom: 7rem; }
 .footer-inner, .footer-inner > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.footer-inner { column-gap: clamp(1rem, 2vw, 2rem); }
+/* The WordPress fallback shares this stylesheet before React mounts. */
+.footer-inner > div:has(> a[href="mailto:a7radios@gmail.com"]) { display: none; }
 .footer-inner a { font-size: .88rem; color: var(--muted); }
 .footer-inner a:hover { color: var(--red); }
 .player-bar { position: fixed; z-index: 20; bottom: 1rem; left: 50%; transform: translateX(-50%); width: min(690px, calc(100% - 1.5rem)); background: white; border: 1px solid var(--line); border-radius: 17px; padding: .6rem; box-shadow: 0 12px 48px #49202030; display: flex; align-items: center; gap: .65rem; }
