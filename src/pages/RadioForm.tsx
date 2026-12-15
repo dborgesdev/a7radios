@@ -7,6 +7,7 @@ import { AppLinkFields } from '../components/AppLinkFields'
 import { RemovalRequest } from '../components/RemovalRequest'
 import { ContactDialog, type ContactDialogHandle } from '../components/ContactDialog'
 import { PageHero } from '../components/PageHero'
+import { PartnershipBannerLink } from '../components/PartnershipBannerDialog'
 import { TutorialLink } from '../components/TutorialDialog'
 import { statusLabel, type Category, type OwnRadio, type Terms } from '../domain'
 
@@ -22,7 +23,7 @@ export function RadioForm() {
   const settings = useApi<{ terms: Terms; remoteImages: boolean }>('/me/submission-settings', value?.nonce)
   return <>
     <PageHero variant="editor" eyebrow="Minha conta" title={id ? 'Editar Rádio' : 'Cadastrar Rádio'}
-      afterTitle={!id && <TutorialLink tutorial="radio" />}
+      afterTitle={!id && <div className="partnership-links"><TutorialLink tutorial="radio" /><PartnershipBannerLink /></div>}
       description="Prepare as informações da emissora para análise da moderação." />
     {(existing.loading || categories.loading || settings.loading) ? <p role="status">Carregando formulário…</p> :
       (existing.error || categories.error || settings.error) ? <p role="alert">{existing.error || categories.error || settings.error}</p> :
@@ -69,7 +70,7 @@ function Editor({ existing, categories, terms, remoteImages, nonce }: {
       await api(existing ? '/me/radios/' + existing.id + '/revisions' : '/me/radios', {
         method: 'POST', headers: { 'X-WP-Nonce': nonce }, body: data,
       })
-      navigate('/painel/')
+      navigate('/painel/', { state: existing ? null : { radioSubmitted: true } })
     } catch (error) {
       setFailure({ message: (error as Error).message, field: error instanceof ApiError ? error.field : undefined })
     } finally { setBusy(false) }
@@ -107,8 +108,11 @@ function Editor({ existing, categories, terms, remoteImages, nonce }: {
         <section className="form-panel" id="transmissao"><h2>Transmissão e links</h2>
         <label>URL do streaming<input name="streamUrl" type="url" defaultValue={draft?.streamUrl} required maxLength={2000} />
           <small>Cole o endereço direto de áudio, com https://, porta e caminho quando houver. Ex.: https://s04.svrdedicado.org:7228/stream. Não cole a página do player.</small>{fieldError('streamUrl')}</label>
-        <label>Website oficial<input name="websiteUrl" type="url" defaultValue={draft?.websiteUrl} maxLength={2000} />
-          <small>Endereço do site da rádio, começando por https://</small>{fieldError('websiteUrl')}</label>
+        <div className="grid justify-items-start gap-2">
+          <label className="w-full">Website oficial<input name="websiteUrl" type="url" defaultValue={draft?.websiteUrl} maxLength={2000} />
+            <small>Endereço do site da rádio, começando por https://</small>{fieldError('websiteUrl')}</label>
+          {!existing && <PartnershipBannerLink />}
+        </div>
         <AppLinkFields draft={draft} fieldError={fieldError} />
         </section>
         <section className="form-panel" id="apresentacao"><h2>Apresentação</h2>

@@ -1,0 +1,12 @@
+{
+  "portal": "https://a7radios.com.br/",
+  "file": "a7-radios-banner.webp",
+  "title": "Adicione nosso banner ao site da sua rádio",
+  "intro": "Se sua rádio possui um site próprio, adicione o banner da A7 Rádios à seção de parceiros ou ao rodapé do site. Nossa equipe verificará a inclusão durante a análise do cadastro.",
+  "steps": [
+    "Baixe o banner da A7 Rádios.",
+    "Adicione a imagem à seção de parceiros ou ao rodapé do site da sua rádio.",
+    "Vincule a imagem ao endereço {portal}."
+  ],
+  "note": "Caso sua rádio não possua um site próprio, desconsidere estas instruções."
+}

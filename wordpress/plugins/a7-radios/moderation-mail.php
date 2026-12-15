@@ -26,6 +26,11 @@ function moderation_mail_content(array $event, string $owner): array {
     $reason = $event['reason'];
     $panel = origin() . '/painel/';
     [$subject, $body] = match ($event['kind']) {
+        'registration-submitted' => [
+            'Sua rádio foi enviada para análise — A7 Rádios',
+            "Recebemos o cadastro da rádio $name. Nossa equipe vai analisar o envio.\n\n"
+                . partnership_banner_mail(),
+        ],
         'registration-approved' => [
             'Sua rádio foi aprovada — A7 Rádios',
             "A rádio $name foi aprovada e já está disponível no portal A7 Rádios.\n\nAcesse sua rádio:\n"
@@ -53,6 +58,18 @@ function moderation_mail_content(array $event, string $owner): array {
     };
     $signature = "Equipe A7 Rádios On-Line\nDo Brasil para o mundo\nhttps://a7radios.com.br/\na7radios@gmail.com";
     return [$subject, "Olá, $owner!\n\n$body\n\n$signature"];
+}
+
+function partnership_banner_mail(): string {
+    $banner = json_decode(file_get_contents(__DIR__ . '/partnership-banner.json'), true, 512, JSON_THROW_ON_ERROR);
+    $steps = [];
+    foreach ($banner['steps'] as $index => $step) {
+        $steps[] = ($index + 1) . '. ' . str_replace('{portal}', $banner['portal'], $step);
+    }
+    return "Acompanhe o cadastro no painel:\n" . $banner['portal'] . "painel/\n\n"
+        . $banner['title'] . "\n\n" . $banner['intro'] . "\n\n" . implode("\n", $steps)
+        . "\n\nBaixar banner da A7 Rádios\n" . $banner['portal'] . $banner['file']
+        . "\n\n" . $banner['note'];
 }
 
 function send_moderation_mail(string $key, bool $retry = false): string {
@@ -101,7 +118,7 @@ function moderation_mail_records(int $limit, int $offset = 0): array {
 function moderation_mail_notice(): void {
     if (!moderation_mail_records(1)) return;
     ?>
-    <div class="notice notice-warning"><p>Há decisões concluídas com notificações pendentes ou com problema de envio.
+    <div class="notice notice-warning"><p>Há notificações pendentes ou com problema de envio.
         <a href="<?= esc_url(admin_url('admin.php?page=a7r-moderation-mail')) ?>">Revisar notificações</a>.</p></div>
     <?php
 }
@@ -127,7 +144,7 @@ function moderation_mail_page(): void {
     <?php foreach (array_slice($rows, 0, 20) as $raw): $event = json_decode($raw, true); if (!$event) continue; ?>
         <h2><?= esc_html($event['name'] . ' · #' . $event['radio']) ?></h2>
         <p><?= esc_html(moderation_mail_content($event, '')[0] . ' · ' . $event['created']) ?></p>
-        <p>Decisão concluída. <?= esc_html(match ($event['status']) {
+        <p><?= esc_html(match ($event['status']) {
             'failed' => $messages['failed'],
             'pending' => 'Notificação ainda não enviada.',
             default => 'O envio está em andamento ou seu resultado é indeterminado. Consulte o transporte.',
