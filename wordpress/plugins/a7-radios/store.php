@@ -177,13 +177,28 @@ function create_radio(int $owner, string $key, array $revision): int|\WP_Error {
     $base = substr(sanitize_title(remove_accents($revision['fields']['name'])), 0, 140);
     $base = trim(preg_replace('/[^a-z0-9-]/', '', $base), '-') ?: 'radio';
     $slug = $base . '-' . bin2hex(random_bytes(5));
+    $failure = err('Não foi possível salvar o cadastro.', 503);
+    $options = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($wpdb->options)));
+    if (strcasecmp($options->Engine ?? '', 'InnoDB') !== 0 || false === $wpdb->query('START TRANSACTION')) return $failure;
     $previous = $wpdb->suppress_errors(true);
-    $ok = $wpdb->insert(table(), [
-        'owner' => $owner, 'submission_key' => $key, 'slug' => $slug, 'status' => 'pending', 'submitted_at' => gmdate('Y-m-d H:i:s'),
-        'state' => wp_json_encode(['published' => null, 'revision' => $revision, 'history' => []]),
-    ]);
-    $wpdb->suppress_errors($previous);
-    return $ok ? (int) $wpdb->insert_id : err('Não foi possível salvar o cadastro.', 503);
+    $committed = false;
+    try {
+        $ok = $wpdb->insert(table(), [
+            'owner' => $owner, 'submission_key' => $key, 'slug' => $slug, 'status' => 'pending', 'submitted_at' => gmdate('Y-m-d H:i:s'),
+            'state' => wp_json_encode(['published' => null, 'revision' => $revision, 'history' => []]),
+        ]);
+        if (!$ok) return $failure;
+        $id = (int) $wpdb->insert_id;
+        $mail = moderation_mail_event(['id' => $id, 'sequence' => 0, 'owner' => $owner],
+            'registration-submitted', '', $revision['fields']['name']);
+        $committed = store_moderation_mail($mail) && false !== $wpdb->query('COMMIT');
+        if (!$committed) return $failure;
+    } finally {
+        if (!$committed) $wpdb->query('ROLLBACK');
+        $wpdb->suppress_errors($previous);
+    }
+    send_moderation_mail($mail['key']);
+    return $id;
 }
 
 function submission_row(int $owner, string $key): ?array {

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { AudioLines, Check, Clock3, Plus, XCircle } from 'lucide-react'
-import { Link, NavLink, Navigate, Outlet, useMatch, useOutletContext } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, useLocation, useMatch, useNavigate, useOutletContext } from 'react-router-dom'
 import { useApi } from '../api'
 import { useAuth } from '../auth'
 import { OwnerRadioImage } from '../components/OwnerRadioImage'
 import { PageHero } from '../components/PageHero'
+import { PartnershipBannerDialog } from '../components/PartnershipBannerDialog'
 import { Empty } from '../components/RadioCards'
 import { TutorialLink } from '../components/TutorialDialog'
 import { locationLabel, radioPath, statusLabel, type OwnRadio, type Status } from '../domain'
@@ -37,6 +38,9 @@ export function OwnerLayout() {
 
 export function Dashboard() {
   const { value } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const submitted = location.state?.radioSubmitted === true
   const result = useApi<Record<Status, number>>('/me/dashboard', value?.nonce)
   return <>
     <PageHero variant="account" eyebrow="Minha conta" title={'Olá, ' + (value?.user?.name ?? '')}
@@ -54,6 +58,12 @@ export function Dashboard() {
         <div className="metric-rejected"><XCircle aria-hidden="true" /><strong>{result.data.rejected}</strong><span>Rejeitadas</span></div>
       </div>}
     </PageHero>
+    {(submitted || location.state?.radioSubmitted === 'confirmed') &&
+      <p className="shell" role="status">Sua rádio foi enviada para análise.</p>}
+    {submitted && <PartnershipBannerDialog onClose={() => {
+      void navigate('/painel/', { replace: true, state: { radioSubmitted: 'confirmed' } })
+      requestAnimationFrame(() => document.getElementById('owner-radios')?.focus())
+    }} />}
     <OwnerRadios />
   </>
 }
@@ -62,7 +72,7 @@ function OwnerRadios() {
   const { value } = useAuth()
   const { radios: result } = useOutletContext<OwnerOutlet>()
   return <section className="shell page" aria-labelledby="owner-radios">
-    <div className="section-heading"><h2 id="owner-radios">Minhas rádios</h2></div>
+    <div className="section-heading"><h2 id="owner-radios" tabIndex={-1}>Minhas rádios</h2></div>
     {result.loading && <p role="status">Carregando rádios…</p>}
     {result.error && <p role="alert">{result.error}</p>}
     {result.data?.length ? <ul className="owner-list">{result.data.map(radio => <li key={radio.id}>

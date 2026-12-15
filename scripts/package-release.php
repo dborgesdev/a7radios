@@ -159,6 +159,36 @@ function incremental_280(string $staging, string $output, array $plugin, array $
     return $name;
 }
 
+function incremental_290(string $staging, string $output, array $plugin, array $frontend): string
+{
+    // Releases 2.8.1 and 2.8.2 replaced only the frontend entrypoint and its hashed assets.
+    $base = getenv('A7_RELEASE_BASE_DIR') ?: 'release/definitivos/2.8.0';
+    $plugin = changed_files($plugin, "$base/a7-radios-wordpress-2.8.0.zip",
+        '54d7adfd72863ee7aeaa134fc9f3b252c34bfa951ce25266ef3a3f0040990564', true);
+    $changed = changed_files($frontend, "$base/a7-radios-frontend-2.8.0.zip",
+        '215ecedf85aaf7f63dfb4bcafcdfe973b476e7109274e1f6018c6b44777e76b1');
+    $entry = json_decode(file_get_contents($frontend['.vite/manifest.json']), true, 512, JSON_THROW_ON_ERROR)['index.html'];
+    $expectedFrontend = ['index.html', '.vite/manifest.json', $entry['file'], ...$entry['css'], 'a7-radios-banner.webp'];
+    $expectedPlugin = ['a7-radios/a7-radios.php', 'a7-radios/moderation-mail.php',
+        'a7-radios/partnership-banner.json', 'a7-radios/store.php'];
+    if (array_diff(array_keys($changed), $expectedFrontend) || array_diff($expectedFrontend, array_keys($changed))
+        || array_diff(array_keys($plugin), $expectedPlugin) || array_diff($expectedPlugin, array_keys($plugin))) {
+        throw new RuntimeException('Inventário incremental da atualização 2.9.0 divergente.');
+    }
+    $payload = ['ATUALIZACAO.md' => 'docs/hostinger-incremental-2.9.0.md'];
+    foreach ($changed as $path => $file) $payload['public_html/' . $path] = $file;
+    foreach ($plugin as $path => $file) $payload['public_html/app/wp-content/plugins/' . $path] = $file;
+    ksort($payload);
+    $checksums = '';
+    foreach ($payload as $path => $file) $checksums .= hash_file('sha256', $file) . "  $path\n";
+    if (file_put_contents("$staging/SHA256SUMS.txt", $checksums) === false) {
+        throw new RuntimeException('Falha ao gravar checksums incrementais.');
+    }
+    $name = 'a7-radios-hostinger-incremental-2.8.2-para-2.9.0.zip';
+    archive("$output/$name", $payload + ['SHA256SUMS.txt' => "$staging/SHA256SUMS.txt"]);
+    return $name;
+}
+
 try {
     $staging = realpath($argv[1] ?? '');
     $local = realpath('.local');
@@ -248,6 +278,7 @@ try {
         if ($version === '2.5.1') $packages[] = incremental_251($staging, $output, $plugin, $files);
         if ($version === '2.6.0') $packages[] = incremental_260($staging, $output, $plugin, $files);
         if ($version === '2.8.0') $packages[] = incremental_280($staging, $output, $plugin, $files);
+        if ($version === '2.9.0') $packages[] = incremental_290($staging, $output, $plugin, $files);
     }
     $manifest['sha256'] = [];
     foreach ($packages as $name) {

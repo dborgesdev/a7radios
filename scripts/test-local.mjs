@@ -303,6 +303,19 @@ async function capturedModeration(name, subject, to, parts) {
   for (const part of parts) assert.ok(mail.message.includes(part), part)
 }
 
+if (moderationMail) {
+  const banner = await anon.request('/a7-radios-banner.webp')
+  assert.equal(banner.status, 200)
+  assert.match(banner.headers.get('content-type'), /^image\/webp/)
+  assert.deepEqual(Buffer.from(await banner.arrayBuffer()), await readFile('public/a7-radios-banner.webp'))
+  await capturedModeration(original, 'Sua rádio foi enviada para análise — A7 Rádios', newEmail, [
+    'Adicione nosso banner ao site da sua rádio',
+    'https://a7radios.com.br/a7-radios-banner.webp',
+    'Caso sua rádio não possua um site próprio, desconsidere estas instruções.',
+  ])
+  console.log('OK banner estático original e uma confirmação de cadastro após reenvio idempotente')
+}
+
 const initialQueue = await verify(await admin.request('/app/wp-admin/admin.php?page=a7r&status=queue&s=' + radio.id), 200)
 const initialBulkNonce = initialQueue.match(/name="_wpnonce" value="([^"]+)"/)?.[1]
 const initialSelection = [...initialQueue.matchAll(/name="selected\[\]" value="([^"]+)"/g)].find(([, value]) => value.startsWith(String(radio.id) + ':'))?.[1]
@@ -412,6 +425,7 @@ async function revision(name, replaceImage = false, app = {}, expected = 201) {
 await revision(revised, false, { appLinkMode: 'platforms', androidAppUrl: 'http://example.com/invalid' }, 422)
 const platformLinks = { appLinkMode: 'platforms', androidAppUrl: 'https://play.google.com/store/apps/details?id=com.example.radio' }
 await revision(revised, true, platformLinks)
+if (moderationMail) await capturedModeration(revised, 'Sua rádio foi enviada para análise — A7 Rádios', newEmail, null)
 assert.equal((await json(await anon.request(rest + '/radios/' + radio.slug), 200)).appLinkMode, 'single')
 const ownPending = await json(await ownerA.request(privatePath, { headers }), 200)
 assert.equal(ownPending.imagePublicUrl, null)
