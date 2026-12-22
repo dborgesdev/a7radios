@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -23,6 +24,13 @@ import { listenToMetadata, type NowPlaying } from "./metadata";
 import { FavoriteButton } from "./favorites";
 import { Link } from "react-router-dom";
 import { imageSrcSet, radioPath, type Radio } from "./domain";
+import { PlaybackDiagnosticPanel } from "./diagnostics/PlaybackDiagnosticPanel";
+import {
+  attachAudio,
+  observePlayerCode,
+  recordOperation,
+  recordPlayRejection,
+} from "./diagnostics/playbackDiagnostic";
 
 type PlaybackClock = { elapsed: number; startedAt: number | null };
 const idleClock: PlaybackClock = { elapsed: 0, startedAt: null };
@@ -74,6 +82,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [mainVisible, setMainVisible] = useState(false);
   const [metadata, setMetadata] = useState<NowPlaying>();
   const stopMetadata = useRef<() => void>(null);
+  const detachDiagnostic = useRef<() => void>(undefined);
+  useLayoutEffect(() => {
+    const element = audio.current;
+    if (element) detachDiagnostic.current = attachAudio(element, () => selected.current);
+  }, []);
   function clearMetadata() {
     stopMetadata.current?.();
     stopMetadata.current = null;
@@ -82,13 +95,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const element = audio.current;
     return () => {
-      stopMetadata.current?.();
-      element?.pause();
-      element?.removeAttribute("src");
-      element?.load();
+      try {
+        observePlayerCode("provider-cleanup", () => {
+          stopMetadata.current?.();
+          if (element) recordOperation("pause", "provider-cleanup", "provider-cleanup");
+          element?.pause();
+          if (element) recordOperation("clear-source", "provider-cleanup", "provider-cleanup");
+          element?.removeAttribute("src");
+          if (element) recordOperation("load", "provider-cleanup", "provider-cleanup");
+          element?.load();
+        });
+      } finally {
+        detachDiagnostic.current?.();
+      }
     };
   }, []);
   function play(next: Radio, automatic = false, reconnect = false) {
+    const origin = automatic ? "radio-route" : reconnect ? "reconnect-button" : "play-toggle";
+    observePlayerCode(origin, () => requestPlayback(next, automatic, reconnect, origin));
+  }
+  function requestPlayback(next: Radio, automatic: boolean, reconnect: boolean, origin: string) {
     const element = audio.current;
     if (!element) return;
     const sameSource =
@@ -102,19 +128,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const ticket = ++generation.current;
     clearMetadata();
     if (!reconnect && sameSource && !element.paused) {
+      recordOperation("pause", "user-pause", origin, undefined, ticket);
       element.pause();
       transition("paused");
       return;
     }
+    const reason = reconnect ? "manual-reconnect" :
+      !sameSource && selected.current ? "station-change" :
+      element.error && sameSource ? "source-recovery" :
+      automatic ? "route-autoplay" : "manual";
     if (reconnect || !sameSource || element.error) {
+      recordOperation("pause", reason, origin, undefined, ticket);
       element.pause();
+      recordOperation("set-source", reason, origin, next, ticket);
       element.src = next.streamUrl;
-      if (reconnect) element.load();
+      if (reconnect) {
+        recordOperation("load", reason, origin, undefined, ticket);
+        element.load();
+      }
     }
     selected.current = next;
     setRadio(next);
     transition("loading", reconnect || !sameSource);
+    recordOperation("play", reason, origin, undefined, ticket);
     void element.play().catch((error: unknown) => {
+      recordPlayRejection(error, ticket, ticket !== generation.current);
       if (ticket !== generation.current) return;
       transition(
         error instanceof DOMException && error.name === "NotAllowedError"
@@ -125,14 +163,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
   }
   function stop() {
-    ++generation.current;
-    clearMetadata();
-    audio.current?.pause();
-    audio.current?.removeAttribute("src");
-    audio.current?.load();
-    selected.current = undefined;
-    setRadio(undefined);
-    transition("paused", true);
+    observePlayerCode("stop-controls", () => {
+      ++generation.current;
+      clearMetadata();
+      if (audio.current) recordOperation("pause", "user-stop", "stop-controls");
+      audio.current?.pause();
+      if (audio.current) recordOperation("clear-source", "user-stop", "stop-controls");
+      audio.current?.removeAttribute("src");
+      if (audio.current) recordOperation("load", "user-stop", "stop-controls");
+      audio.current?.load();
+      selected.current = undefined;
+      setRadio(undefined);
+      transition("paused", true);
+    });
   }
   return (
     <Player.Provider
@@ -150,12 +193,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         reconnect: (next) => play(next, false, true),
         stop,
         pause: () => {
-          const element = audio.current;
-          if (!element || element.paused) return;
-          ++generation.current;
-          element.pause();
-          clearMetadata();
-          transition("paused");
+          observePlayerCode("external-content", () => {
+            const element = audio.current;
+            if (!element || element.paused) return;
+            ++generation.current;
+            recordOperation("pause", "external-pause", "external-content");
+            element.pause();
+            clearMetadata();
+            transition("paused");
+          });
         },
         volume,
         changeVolume: (value) => {
@@ -185,18 +231,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           const publish = () => {
             if (active) setMetadata(remote ?? native);
           };
-          const stopNative = listenToMetadata(element, (value) => {
+          const stopNative = observePlayerCode("native-metadata", () => listenToMetadata(element, (value) => {
             native = value;
             publish();
-          });
-          const stopRemote = listenToRemoteMetadata(
+          }));
+          const stopRemote = observePlayerCode("remote-metadata", () => listenToRemoteMetadata(
             current,
             nextPoll.current,
             (value) => {
               remote = value;
               publish();
             },
-          );
+          ));
           stopMetadata.current = () => {
             active = false;
             stopRemote();
@@ -229,6 +275,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }}
       />
       {children}
+      <PlaybackDiagnosticPanel />
     </Player.Provider>
   );
 }
